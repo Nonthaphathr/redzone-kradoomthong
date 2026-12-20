@@ -27,8 +27,8 @@ function render() {
   const head = `<header class="top"><img src="${esc(logoSrc())}" alt=""><div class="tt"><h1>${esc(c.appTitle)}</h1><small>${esc(c.schoolName)} · ปีงบประมาณ ${S.fy}</small></div>
    ${A.isAdmin ? `<select title="ปีงบประมาณ" onchange="setFY(this.value)">${c.years.map(y => `<option ${y == S.fy ? 'selected' : ''}>${y}</option>`).join('')}</select>
    <button class="${S.asUser ? '' : 'act'}" onclick="setMode(false)">แอดมิน</button><button class="${S.asUser ? 'act' : ''}" onclick="setMode(true)">ผู้ใช้งาน</button>` : ''}
-   <button class="${ph ? 'act' : ''}" title="ดูแบบมือถือ" onclick="togglePhone()">📱</button>${A.isAdmin ? '<button onclick="adminLogout()">ออก</button>' : ''}</header>`;
-  const demo = DEMO ? '<div class="demobar">โหมดสาธิต: ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น (ยังไม่ได้เชื่อม Firebase)</div>' : '';
+   <button class="${DEMO ? 'act' : ''}" title="โหมดข้อมูลตัวอย่าง (แยกจากข้อมูลจริง)" onclick="toggleSample()">🧪 ตัวอย่าง</button><button class="${ph ? 'act' : ''}" title="ดูแบบมือถือ" onclick="togglePhone()">📱</button>${A.isAdmin ? '<button onclick="adminLogout()">ออก</button>' : ''}</header>`;
+  const demo = DEMO ? '<div class="demobar">🧪 โหมดข้อมูลตัวอย่าง: ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น ไม่เกี่ยวกับข้อมูลจริง · <a href="#" onclick="toggleSample();return false">กลับไปใช้ข้อมูลจริง</a></div>' : '';
   if (!A.isAdmin) { root.innerHTML = head + demo + loginHTML(); return; }
   let body;
   if (S.asUser) body = userPreviewHTML();
@@ -292,11 +292,59 @@ async function saveParams() {
 }
 
 function rosterHTML() {
-  return `<div class="card"><h3>นำเข้ารายชื่อนักเรียน (วางจาก Excel/Google Sheets)</h3><p class="small mute">คอลัมน์: เลขที่ [Tab หรือ ,] ชื่อ-สกุล [Tab หรือ ,] ห้อง เช่น <code>1, เด็กชายสมชาย ใจดี, ม.1/1</code> · ชื่อซ้ำกับของเดิมจะอัปเดต ไม่ซ้ำซ้อน</p>
-   <textarea id="ros-txt" rows="7" placeholder="1&#9;เด็กชายตัวอย่าง หนึ่ง&#9;ม.1/1"></textarea><div class="row" style="margin-top:8px"><button class="pri" onclick="importRoster()">นำเข้า</button><span class="small mute">ตอนนี้มี ${S.students.length} คน ${S.classes.length} ห้อง</span></div></div>
+  return `<div class="card"><h3>นำเข้ารายชื่อนักเรียนและห้อง ด้วยไฟล์ template</h3>
+   <ol class="small"><li>ดาวน์โหลดไฟล์ template แล้วเปิดด้วย Excel / Google Sheets</li><li>กรอกคอลัมน์ <b>ชั้น/ห้อง · เลขที่ · ชื่อ-สกุล · ครูประจำชั้น</b> (คอลัมน์ครูไม่บังคับ) ได้หลายห้องในไฟล์เดียว</li><li>บันทึกเป็น .csv หรือ .xlsx แล้วเลือกไฟล์ด้านล่าง</li></ol>
+   <div class="row"><button class="pri" onclick="dlTemplate()">⬇ ดาวน์โหลด template (.csv)</button></div>
+   <div class="drop" style="margin-top:10px"><input type="file" id="ros-file" accept=".csv,.tsv,.txt,.xlsx,.xls" onchange="readRosterFile(this.files[0])"><div class="small mute" style="margin-top:6px">ชื่อซ้ำกับของเดิม (ห้อง+เลขที่เดียวกัน) จะอัปเดต ไม่ซ้ำซ้อน</div></div>
+   <div id="ros-prev"></div>
+   <details style="margin-top:10px"><summary class="small">หรือวางข้อความจาก Excel (เลขที่, ชื่อ-สกุล, ห้อง)</summary><textarea id="ros-txt" rows="5" placeholder="1&#9;เด็กชายตัวอย่าง หนึ่ง&#9;ม.1/1"></textarea><div class="row" style="margin-top:8px"><button onclick="importRosterText()">นำเข้าจากข้อความ</button></div></details>
+   <div class="small mute" style="margin-top:8px">ตอนนี้มี ${S.students.length} คน ${S.classes.length} ห้อง</div></div>
   <div class="card"><h3>ห้องเรียนและครูประจำชั้น</h3>${S.classes.length ? `<div class="tw"><table><tr><th>ห้อง</th><th class="c">นักเรียน</th><th>ครูประจำชั้น (ไว้แสดงในรายการลิงก์)</th><th></th></tr>${S.classes.map(c => `<tr><td>${esc(c.name)}</td><td class="c">${S.students.filter(s => s.classId === c.id).length}</td><td><input value="${esc(c.teachers || '')}" onchange="saveTeachers('${esc(c.id)}',this.value)" placeholder="ชื่อครู"></td><td><button class="sm dng" onclick="delClass('${esc(c.id)}')">ลบห้อง</button></td></tr>`).join('')}</table></div>` : '<span class="mute">ยังไม่มีห้อง</span>'}</div>`;
 }
-async function importRoster() {
+function dlTemplate() {
+  const rows = [['ชั้น/ห้อง', 'เลขที่', 'ชื่อ-สกุล', 'ครูประจำชั้น'], ['ม.1/1', 1, 'เด็กชายตัวอย่าง หนึ่ง', 'ครูตัวอย่าง'], ['ม.1/1', 2, 'เด็กหญิงตัวอย่าง สอง', 'ครูตัวอย่าง'], ['ม.2/1', 1, 'เด็กชายตัวอย่าง สาม', 'ครูตัวอย่าง อีกท่าน']];
+  const csv = '\ufeff' + rows.map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  const u = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), el = document.createElement('a');
+  el.href = u; el.download = 'template-รายชื่อนักเรียน.csv'; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000);
+}
+function parseCSV(t) {
+  const d = (t.split(/\r?\n/)[0].match(/\t/g) || []).length > (t.split(/\r?\n/)[0].match(/,/g) || []).length ? '\t' : ',', rows = []; let r = [], f = '', q = false;
+  for (let i = 0; i < t.length; i++) { const ch = t[i];
+    if (q) { if (ch === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true; else if (ch === d) { r.push(f); f = ''; }
+    else if (ch === '\n') { r.push(f); rows.push(r); r = []; f = ''; } else if (ch !== '\r') f += ch; }
+  if (f || r.length) { r.push(f); rows.push(r); } return rows;
+}
+let ROS_PENDING = null;
+async function readRosterFile(file) {
+  if (!file) return; let rows;
+  try {
+    if (/\.xlsx?$/i.test(file.name)) {
+      if (!window.XLSX) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload = ok; s.onerror = () => no(new Error('โหลดตัวอ่าน Excel ไม่ได้ ให้บันทึกเป็น .csv แล้วลองใหม่')); document.head.appendChild(s); });
+      const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+    } else rows = parseCSV((await file.text()).replace(/^\ufeff/, ''));
+  } catch (e) { toast(e.message); return; }
+  rows = rows.map(r => r.map(x => String(x == null ? '' : x).trim())).filter(r => r.some(Boolean));
+  const h = rows[0] || [], col = (re, d) => { const i = h.findIndex(x => re.test(x)); return i < 0 ? d : i; };
+  const hasHead = h.some(x => /ห้อง|ชั้น|เลขที่|ชื่อ/.test(x)), cC = hasHead ? col(/ชั้น|ห้อง/, 0) : 0, cN = hasHead ? col(/เลขที่/, 1) : 1, cM = hasHead ? col(/ชื่อ/, 2) : 2, cT = hasHead ? col(/ครู/, 3) : 3;
+  const out = [], bad = [], seen = new Set();
+  rows.slice(hasHead ? 1 : 0).forEach((r, i) => {
+    const cn = r[cC], no = parseInt(r[cN], 10), name = r[cM];
+    if (!cn || !name || !no) { bad.push(i + (hasHead ? 2 : 1)); return; }
+    const key = slug(cn) + '-' + no; if (seen.has(key)) { bad.push(i + (hasHead ? 2 : 1)); return; } seen.add(key);
+    out.push({ cn, no, name, teacher: r[cT] || '' });
+  });
+  ROS_PENDING = out;
+  const by = {}; out.forEach(x => by[x.cn] = (by[x.cn] || 0) + 1);
+  $('#ros-prev').innerHTML = out.length ? `<div class="card hint ok" style="margin-top:10px">พบนักเรียน <b>${out.length}</b> คน ใน <b>${Object.keys(by).length}</b> ห้อง: ${Object.entries(by).map(([k, v]) => esc(k) + ' (' + v + ')').join(' · ')}${bad.length ? `<br><span class="mute">ข้ามแถวที่ข้อมูลไม่ครบหรือซ้ำ: แถว ${bad.slice(0, 15).join(', ')}${bad.length > 15 ? '…' : ''}</span>` : ''}<div class="tw prev"><table><tr><th>ห้อง</th><th>เลขที่</th><th>ชื่อ-สกุล</th><th>ครู</th></tr>${out.slice(0, 8).map(x => `<tr><td>${esc(x.cn)}</td><td>${x.no}</td><td>${esc(x.name)}</td><td>${esc(x.teacher)}</td></tr>`).join('')}</table></div><div class="row" style="margin-top:8px"><button class="pri" onclick="commitRoster()">ยืนยันนำเข้า ${out.length} คน</button></div></div>` : '<div class="card hint warn" style="margin-top:10px">ไม่พบแถวที่ถูกต้อง ตรวจว่าใช้ไฟล์ตาม template</div>';
+}
+async function commitRoster() {
+  if (!ROS_PENDING || !ROS_PENDING.length) return; const ops = [], cls = {};
+  ROS_PENDING.forEach(x => { const classId = slug(x.cn), id = classId + '-' + String(x.no).padStart(2, '0'); cls[classId] = cls[classId] || { name: x.cn }; if (x.teacher) cls[classId].teachers = x.teacher; ops.push({ op: 'set', p: P('students') + '/' + id, o: { no: x.no, name: x.name, classId } }); });
+  Object.entries(cls).forEach(([id, o]) => ops.push({ op: 'set', p: P('classes') + '/' + id, o }));
+  const n = ROS_PENDING.length; ROS_PENDING = null; await D.batch(ops); await loadAll(); render(); toast('นำเข้า ' + n + ' คน');
+}
+async function importRosterText() {
   const lines = $('#ros-txt').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean), ops = [], cls = new Set(), seen = new Set(); let n = 0;
   for (const l of lines) {
     const p = l.split(/\t|,|;/).map(x => x.trim()); if (p.length < 3 || !/^\d+$/.test(p[0])) continue;
@@ -307,6 +355,10 @@ async function importRoster() {
   cls.forEach(cn => ops.push({ op: 'set', p: P('classes') + '/' + slug(cn), o: { name: cn } }));
   if (!n) { toast('ไม่พบแถวที่ถูกต้อง ตรวจรูปแบบ: เลขที่, ชื่อ, ห้อง'); return; }
   await D.batch(ops); await loadAll(); render(); toast('นำเข้า ' + n + ' คน');
+}
+function toggleSample() {
+  const u = new URL(location.href), base = location.origin + location.pathname;
+  if (DEMO && FIREBASE_CONFIG) location.href = base; else if (!DEMO) location.href = base + '?demo=1&admin=1&seed=2'; else toast('ยังไม่ได้เชื่อม Firebase จึงเป็นโหมดตัวอย่างอยู่แล้ว');
 }
 async function saveTeachers(id, v) { await D.set(P('classes') + '/' + id, { teachers: v.trim() }); const c = S.classes.find(x => x.id === id); if (c) c.teachers = v.trim(); toast('บันทึกแล้ว'); }
 function delClass(id) { ask(`ลบห้อง <b>${esc(className(id))}</b> พร้อมรายชื่อนักเรียนในห้อง? (ผลประเมินที่บันทึกไว้แล้วจะไม่ถูกลบ)`, async () => { const ops = S.students.filter(s => s.classId === id).map(s => ({ op: 'del', p: P('students') + '/' + s.id })); ops.push({ op: 'del', p: P('classes') + '/' + id }); await D.batch(ops); await loadAll(); render(); toast('ลบห้องแล้ว'); }, 'ลบห้อง'); }
