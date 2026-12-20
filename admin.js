@@ -82,8 +82,8 @@ function homeHTML() {
 /* ---------- ลิงก์ ---------- */
 /* ครู: ตัวช่วย */
 const TCH = () => S.cfg.teachers || [];
-const tLabel = n => { const t = TCH().find(x => x.name === n); return t ? (t.nick ? t.nick + ' (' + t.name + ')' : t.name) : n; };
-const tShort = n => { const t = TCH().find(x => x.name === n); return t && t.nick ? t.nick : n; };
+const tLabel = n => n;
+const tShort = n => n;
 const homeroom = c => Array.isArray(c.homeroom) ? c.homeroom : [];
 const hrText = c => homeroom(c).length ? homeroom(c).map(tShort).join(', ') : (c.teachers || '');
 function splitBy(list, n) { const out = [], size = Math.ceil(list.length / n); for (let i = 0; i < n; i++) { const p = list.slice(i * size, (i + 1) * size); if (p.length) out.push(p); } return out; }
@@ -104,7 +104,7 @@ function linkForm(type) {
     <div><label>ห้อง</label><select id="lk-cls" onchange="render()">${S.classes.map(c => `<option value="${esc(c.id)}" ${S.lkCls === c.id ? 'selected' : ''}>${esc(c.name)}${hrText(c) ? ' · ' + esc(hrText(c)) : ''}</option>`).join('')}</select></div>
     <div><label>วิธีแบ่ง</label><select id="lk-mode"><option value="hr">แบ่งตามครูประจำชั้นของห้อง</option><option value="all">ลิงก์เดียวทั้งห้อง</option><option value="range">กำหนดช่วงเลขที่เอง</option></select></div>
     <div><label>เลขที่เริ่ม–ถึง (เฉพาะกำหนดเอง)</label><div class="row" style="flex-wrap:nowrap"><input id="lk-from" type="number" min="1" placeholder="จาก"><input id="lk-to" type="number" min="1" placeholder="ถึง"></div></div>
-    <div><label>ครูผู้ประเมิน (เฉพาะกำหนดเอง)</label><select id="lk-t"><option value="">— ไม่ระบุ —</option>${TCH().map(t => `<option value="${esc(t.name)}">${esc(t.nick || t.name)}</option>`).join('')}</select></div></div>
+    <div><label>ครูผู้ประเมิน (เฉพาะกำหนดเอง)</label><select id="lk-t"><option value="">— ไม่ระบุ —</option>${TCH().map(t => `<option value="${esc(t.name)}">${esc(t.name)}</option>`).join('')}</select></div></div>
     <div class="row" style="margin-top:10px"><button class="pri" onclick="createLink('${type}')">+ สร้างลิงก์</button></div></details>`;
 }
 function rosterFor(type, classId) { return S.students.filter(s => s.classId === classId && (type !== 'mid' || S.cohort[s.id])).sort((a, b) => a.no - b.no).map(s => ({ sid: s.id, no: s.no, name: s.name, classId: s.classId })); }
@@ -353,16 +353,16 @@ async function saveParams() {
 
 function rosterHTML() {
   return `<div class="card"><h3>นำเข้ารายชื่อนักเรียนและห้อง ด้วยไฟล์ template</h3>
-   <ol class="small"><li>ดาวน์โหลดไฟล์ template แล้วเปิดด้วย Excel / Google Sheets</li><li>กรอกคอลัมน์ <b>ชั้น/ห้อง · เลขที่ · ชื่อ-สกุล · ครูประจำชั้น</b> (ใส่ชื่อเรียกครู คั่นด้วยจุลภาคถ้ามีหลายคน เช่น ครูวิท, ครูตั๋น · ไม่บังคับ) ได้หลายห้องในไฟล์เดียว</li><li>บันทึกเป็น .csv หรือ .xlsx แล้วเลือกไฟล์ด้านล่าง</li></ol>
+   <ol class="small"><li>ดาวน์โหลดไฟล์ template แล้วเปิดด้วย Excel / Google Sheets</li><li>กรอกคอลัมน์ <b>ชั้น/ห้อง · เลขที่ · ชื่อ-สกุล · ครูประจำชั้น</b> (ชื่อ-สกุลครู คั่นด้วยจุลภาคถ้ามีหลายคน · ไม่บังคับ) ได้หลายห้องในไฟล์เดียว</li><li>บันทึกเป็น .csv หรือ .xlsx แล้วเลือกไฟล์ด้านล่าง</li></ol>
    <div class="row"><button class="pri" onclick="dlTemplate()">⬇ ดาวน์โหลด template (.csv)</button></div>
    <div class="drop" style="margin-top:10px"><input type="file" id="ros-file" accept=".csv,.tsv,.txt,.xlsx,.xls" onchange="readRosterFile(this.files[0])"><div class="small mute" style="margin-top:6px">ชื่อซ้ำกับของเดิม (ห้อง+เลขที่เดียวกัน) จะอัปเดต ไม่ซ้ำซ้อน</div></div>
    <div id="ros-prev"></div>
    <details style="margin-top:10px"><summary class="small">หรือวางข้อความจาก Excel (เลขที่, ชื่อ-สกุล, ห้อง)</summary><textarea id="ros-txt" rows="5" placeholder="1&#9;เด็กชายตัวอย่าง หนึ่ง&#9;ม.1/1"></textarea><div class="row" style="margin-top:8px"><button onclick="importRosterText()">นำเข้าจากข้อความ</button></div></details>
    <div class="small mute" style="margin-top:8px">ตอนนี้มี ${S.students.length} คน ${S.classes.length} ห้อง</div></div>
-  <div class="card"><h3>ห้องเรียนและครูประจำชั้น</h3><p class="small mute" style="margin-top:-4px">ลำดับที่กดเลือกคือลำดับการแบ่งเลขที่ เช่น ครูคนแรกได้ครึ่งแรกของห้อง · แก้รายชื่อครูได้ที่ ตั้งค่า &gt; ครู</p>${S.classes.length ? `<div class="tw"><table><tr><th>ห้อง</th><th class="c">นักเรียน</th><th>ครูประจำชั้น (กดเลือกได้หลายคน ใช้แบ่งลิงก์ประเมิน)</th><th></th></tr>${S.classes.map(c => `<tr><td><b>${esc(c.name)}</b></td><td class="c">${S.students.filter(s => s.classId === c.id).length}</td><td><div class="chips tpick">${TCH().map(t => `<button class="${homeroom(c).includes(t.name) ? 'on' : ''}" title="${esc(t.name)}" onclick="toggleHR('${esc(c.id)}','${esc(t.name)}')">${esc(t.nick || t.name)}</button>`).join('')}</div>${!homeroom(c).length && c.teachers ? `<div class="small mute">จากไฟล์: ${esc(c.teachers)}</div>` : ''}</td><td><button class="sm dng" onclick="delClass('${esc(c.id)}')">ลบห้อง</button></td></tr>`).join('')}</table></div>` : '<span class="mute">ยังไม่มีห้อง</span>'}</div>`;
+  <div class="card"><h3>ห้องเรียนและครูประจำชั้น</h3><p class="small mute" style="margin-top:-4px">ลำดับที่กดเลือกคือลำดับการแบ่งเลขที่ เช่น ครูคนแรกได้ครึ่งแรกของห้อง · แก้รายชื่อครูได้ที่ ตั้งค่า &gt; ครู</p>${S.classes.length ? `<div class="tw"><table><tr><th>ห้อง</th><th class="c">นักเรียน</th><th>ครูประจำชั้น (กดเลือกได้หลายคน ใช้แบ่งลิงก์ประเมิน)</th><th></th></tr>${S.classes.map(c => `<tr><td><b>${esc(c.name)}</b></td><td class="c">${S.students.filter(s => s.classId === c.id).length}</td><td><div class="chips tpick">${TCH().map(t => `<button class="${homeroom(c).includes(t.name) ? 'on' : ''}" title="${esc(t.name)}" onclick="toggleHR('${esc(c.id)}','${esc(t.name)}')">${esc(t.name)}</button>`).join('')}</div>${!homeroom(c).length && c.teachers ? `<div class="small mute">จากไฟล์: ${esc(c.teachers)}</div>` : ''}</td><td><button class="sm dng" onclick="delClass('${esc(c.id)}')">ลบห้อง</button></td></tr>`).join('')}</table></div>` : '<span class="mute">ยังไม่มีห้อง</span>'}</div>`;
 }
 function dlTemplate() {
-  const rows = [['ชั้น/ห้อง', 'เลขที่', 'ชื่อ-สกุล', 'ครูประจำชั้น'], ['ม.1/1', 1, 'เด็กชายตัวอย่าง หนึ่ง', 'ครูวิท, ครูตั๋น'], ['ม.1/1', 2, 'เด็กหญิงตัวอย่าง สอง', 'ครูวิท, ครูตั๋น'], ['ม.2/1', 1, 'เด็กชายตัวอย่าง สาม', 'ครูเด']];
+  const rows = [['ชั้น/ห้อง', 'เลขที่', 'ชื่อ-สกุล', 'ครูประจำชั้น'], ['ม.1/1', 1, 'เด็กชายตัวอย่าง หนึ่ง', 'นายวิทยา ใหม่คามิ, นางสาววิไลจิตร จันแจ้ง'], ['ม.1/1', 2, 'เด็กหญิงตัวอย่าง สอง', 'นายวิทยา ใหม่คามิ, นางสาววิไลจิตร จันแจ้ง'], ['ม.2/1', 1, 'เด็กชายตัวอย่าง สาม', 'นายเดชา วงศ์เจริญ']];
   const csv = '\ufeff' + rows.map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(',')).join('\r\n');
   const u = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), el = document.createElement('a');
   el.href = u; el.download = 'template-รายชื่อนักเรียน.csv'; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000);
@@ -420,11 +420,11 @@ function toggleSample() {
   const u = new URL(location.href), base = location.origin + location.pathname;
   if (DEMO && FIREBASE_CONFIG) location.href = base; else if (!DEMO) location.href = base + '?demo=1&admin=1&seed=2'; else toast('ยังไม่ได้เชื่อม Firebase จึงเป็นโหมดตัวอย่างอยู่แล้ว');
 }
-function matchTeachers(txt) { return String(txt).split(/\s*(?:,|\/|;|\||และ)\s*|\s{2,}/).map(s => s.trim()).filter(Boolean).map(s => { const n = s.replace(/^(ครู|นาย|นางสาว|นาง)\s*/, ''); const t = TCH().find(t => t.name === s || t.nick === s || t.nick === 'ครู' + n || t.name.replace(/^(นาย|นางสาว|นาง)/, '').startsWith(n)); return t && t.name; }).filter((v, i, a) => v && a.indexOf(v) === i); }
+function matchTeachers(txt) { const nz = s => s.replace(/\s+/g, ' ').trim(), bare = s => nz(s).replace(/^(ครู|นาย|นางสาว|นาง)\s*/, ''); return String(txt).split(/\s*(?:,|\/|;|\||\sและ\s)\s*/).map(nz).filter(Boolean).map(s => { const t = TCH().find(t => nz(t.name) === s || t.nick === s || bare(t.name) === bare(s) || bare(t.name).startsWith(bare(s) + ' ')); return t && t.name; }).filter((v, i, a) => v && a.indexOf(v) === i); }
 async function toggleHR(id, name) { const c = S.classes.find(x => x.id === id); if (!c) return; const hr = homeroom(c).slice(), i = hr.indexOf(name); i < 0 ? hr.push(name) : hr.splice(i, 1); c.homeroom = hr; c.teachers = hr.map(tShort).join(', '); await D.set(P('classes') + '/' + id, { homeroom: hr, teachers: c.teachers }); render(); }
 function teachersHTML() {
   return `<div class="card"><h3>รายชื่อครู (${TCH().length} คน)</h3><p class="small mute">ใช้เลือกครูประจำชั้นและออกลิงก์ตามครู · ระบบเก็บเฉพาะชื่อ ชื่อเรียก และตำแหน่ง</p>
-   <div class="tw"><table><tr><th style="width:40px">#</th><th>ชื่อ-สกุล</th><th>ชื่อเรียก (แสดงในลิงก์)</th><th>ตำแหน่ง</th><th>ห้องที่ประจำชั้น</th><th></th></tr>
+   <div class="tw"><table><tr><th style="width:40px">#</th><th>ชื่อ-สกุล</th><th>ชื่อเรียก (ไม่บังคับ ใช้จับคู่ในไฟล์ template)</th><th>ตำแหน่ง</th><th>ห้องที่ประจำชั้น</th><th></th></tr>
    ${TCH().map((t, i) => `<tr><td>${i + 1}</td><td><input class="t-name" value="${esc(t.name)}"></td><td><input class="t-nick" value="${esc(t.nick || '')}"></td><td><input class="t-pos" value="${esc(t.pos || '')}"></td><td class="small">${esc(S.classes.filter(c => homeroom(c).includes(t.name)).map(c => c.name).join(', ')) || '<span class="mute">–</span>'}</td><td><button class="sm dng" onclick="delTeacher(${i})">ลบ</button></td></tr>`).join('')}
    <tr><td>+</td><td><input id="nt-name" placeholder="ชื่อ-สกุล"></td><td><input id="nt-nick" placeholder="เช่น ครูนนท์"></td><td><input id="nt-pos" placeholder="ครู"></td><td></td><td></td></tr></table></div>
    <div class="row" style="margin-top:10px"><button class="pri" onclick="saveTeacherList()">บันทึกรายชื่อครู</button><button class="ghost" onclick="resetTeachers()">คืนค่ารายชื่อเริ่มต้น</button></div></div>`;
