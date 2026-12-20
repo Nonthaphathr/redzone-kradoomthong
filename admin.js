@@ -285,7 +285,7 @@ function s2HTML() {
     return `<div class="card issue" style="--ic:${I.color}"><h3>${I.name} · ${cs.length} คน</h3><div class="small mute">ผู้ดูแล: ${esc(ownerOf(I.k))}</div>
      <div class="tw"><table><tr><th>นักเรียน</th><th class="c">ก่อน</th>${MONTHS.map(m => `<th class="c">${monthLabel(m)}</th>`).join('')}<th class="hide-s">สิ่งที่ทำล่าสุด</th></tr>
      ${cs.map(c => { const ls = Object.values(S.logs).filter(l => l.sid === c.sid).sort((a, b) => b.at - a.at); return `<tr><td>${esc(c.name)}<div class="small mute">${esc(className(c.classId))}/${c.no}</div></td><td class="c">${c.pre[c.issue]} ${chipZ(c.zPre)}</td>
-      ${MONTHS.map(m => { const l = S.logs[m + '_' + c.sid]; if (!l) return '<td class="c mute">-</td>'; const a = l.k.reduce((x, y) => x + y, 0) / 3; return `<td class="c"><span class="chip ${kpiZ(a)}" title="${esc(l.action || '')}">${a.toFixed(1)}</span></td>`; }).join('')}<td class="hide-s small">${esc(ls[0] ? ls[0].action : '')}</td></tr>`; }).join('')}</table></div></div>`;
+      ${MONTHS.map(m => { const l = S.logs[m + '_' + c.sid]; if (!l) return '<td class="c mute">-</td>'; const a = l.k.reduce((x, y) => x + y, 0) / l.k.length; return `<td class="c"><span class="chip ${kpiZ(a)}" title="${esc(l.action || '')}">${a.toFixed(1)}</span></td>`; }).join('')}<td class="hide-s small">${esc(ls[0] ? ls[0].action : '')}</td></tr>`; }).join('')}</table></div></div>`;
   }).join('') + '<p class="small mute">ตัวเลขในช่องเดือนคือค่าเฉลี่ยหลักฐาน KPI 3 ข้อ (0-3): <span class="chip r">&lt;1</span> <span class="chip y">1-1.9</span> <span class="chip g">≥2</span></p>';
 }
 function midHTML() {
@@ -526,10 +526,10 @@ async function seedDemo(level) {
     await loadAll(); const rows = analyzeRound('pre').filter(r => r.reds.length), ops2 = [], cap = 6;
     IK.forEach(k => rows.filter(r => r.issue === k).sort((a, b) => a.sc[k] - b.sc[k]).slice(0, cap).forEach(r => {
       ops2.push({ op: 'set', p: P('cohort') + '/' + r.st.id, o: { sid: r.st.id, name: r.st.name, classId: r.st.classId, no: r.st.no, issue: k, pre: r.sc, zPre: r.z[k], at: Date.now() }, replace: true });
-      ['2026-12', '2027-01', '2027-02'].forEach((m, mi) => ops2.push({ op: 'set', p: P('logs') + '/' + m + '_' + r.st.id, o: { sid: r.st.id, month: m, issue: k, k: [0, 1, 2].map(() => Math.min(3, Math.floor(rnd() * 2 + mi * 0.7))), action: 'พูดคุยรายบุคคล ติดตามงานรายสัปดาห์', note: '', by: 'ครูตัวอย่าง', linkId: 'demo', at: Date.now() + mi }, replace: true }));
+      ['2026-12', '2027-01', '2027-02'].forEach((m, mi) => ops2.push({ op: 'set', p: P('logs') + '/' + m + '_' + r.st.id, o: { sid: r.st.id, month: m, issue: k, k: ISS[k].kpis.map(() => Math.min(3, Math.floor(rnd() * 2 + mi * 0.7))), action: 'พูดคุยรายบุคคล ติดตามงานรายสัปดาห์', note: '', by: 'ครูตัวอย่าง', linkId: 'demo', at: Date.now() + mi }, replace: true }));
       const items = {}; ISS[k].items.forEach(it => items[it.id] = Math.min(3, Math.floor(rnd() * 3) + 1)); const full = Object.assign({}, pre[r.st.id], items);
       ops2.push({ op: 'set', p: P('ratings') + '/post_' + r.st.id, o: { round: 'post', sid: r.st.id, classId: r.st.classId, items: full, concern: '', by: 'ครูตัวอย่าง', linkId: 'demo', at: Date.now() }, replace: true });
-      ops2.push({ op: 'set', p: P('logs') + '/final_' + r.st.id, o: { sid: r.st.id, month: 'final', issue: k, k: [0, 1, 2].map(() => Math.min(3, 1 + Math.floor(rnd() * 3))), action: 'สรุปปลายทาง', note: '', by: 'ครูตัวอย่าง', linkId: 'demo', at: Date.now() }, replace: true });
+      ops2.push({ op: 'set', p: P('logs') + '/final_' + r.st.id, o: { sid: r.st.id, month: 'final', issue: k, k: ISS[k].kpis.map(() => Math.min(3, 1 + Math.floor(rnd() * 3))), action: 'สรุปปลายทาง', note: '', by: 'ครูตัวอย่าง', linkId: 'demo', at: Date.now() }, replace: true });
     }));
     await D.batch(ops2);
   }

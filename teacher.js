@@ -29,7 +29,7 @@ const tKey = (sid) => (T.link.type === 'mon' ? T.month : T.link.type) + '_' + si
 const tRec = sid => T.link.type === 'mon' ? T.logs[tKey(sid)] : T.ratings[tKey(sid)];
 const tDraft = sid => T.draft[tKey(sid)] || (T.draft[tKey(sid)] = (() => {
   const r = tRec(sid);
-  if (T.link.type === 'mon') return { k: r ? r.k.slice() : [null, null, null], action: r ? r.action : '', note: r ? r.note : '' };
+  if (T.link.type === 'mon') return { k: r ? r.k.slice() : ISS[T.link.issue].kpis.map(() => null), action: r ? r.action : '', note: r ? r.note : '' };
   return { items: r ? Object.assign({}, r.items) : {}, concern: r ? r.concern : '' };
 })());
 const tComplete = sid => { const d = tDraft(sid); return T.link.type === 'mon' ? d.k.every(x => x != null) : (IK.every(k => ISS[k].items.every(it => d.items[it.id] != null)) && !!d.concern); };
@@ -66,7 +66,7 @@ function tCard(s, mon) {
     <span class="no">${s.no}</span><span class="grow"><b>${esc(s.name)}</b>${mon ? `<div class="small mute">${esc(s.cls || '')}</div>` : ''}</span>
     ${rec ? `<span class="chip g">✓ ${by || 'บันทึกแล้ว'}</span>` : '<span class="chip n">ยังไม่บันทึก</span>'}</summary>
    ${open ? `<div class="tbody">${mon ? monBody(s, d) : rateBody(s, d)}
-     <div class="row" style="margin-top:14px"><button class="pri" onclick="tSave('${s.sid}')" ${tComplete(s.sid) ? '' : 'disabled'}>บันทึกและไปคนถัดไป</button>${tComplete(s.sid) ? '' : `<span class="small mute">${mon ? 'ให้คะแนนครบ 3 ข้อ' : 'ตอบให้ครบ 9 ข้อและเลือกประเด็นที่ห่วง'}</span>`}</div></div>` : ''}
+     <div class="row" style="margin-top:14px"><button class="pri" onclick="tSave('${s.sid}')" ${tComplete(s.sid) ? '' : 'disabled'}>บันทึกและไปคนถัดไป</button>${tComplete(s.sid) ? '' : `<span class="small mute">${mon ? 'ให้คะแนนครบ ' + ISS[T.link.issue].kpis.length + ' ข้อ' : 'ตอบให้ครบ 9 ข้อและเลือกประเด็นที่ห่วง'}</span>`}</div></div>` : ''}
   </details>`;
 }
 function rateBody(s, d) {
@@ -75,8 +75,8 @@ function rateBody(s, d) {
     `<div class="ihd" style="--ic:#7c3aed">ประเด็นที่ครูห่วงที่สุดสำหรับนักเรียนคนนี้</div><div class="chips" style="margin-top:8px">${ISSUES.map(I => `<button class="${d.concern === I.k ? 'on' : ''}" onclick="tConcern('${s.sid}','${I.k}')">${I.name}</button>`).join('')}<button class="${d.concern === 'none' ? 'on' : ''}" onclick="tConcern('${s.sid}','none')">ไม่มี</button></div>`;
 }
 function monBody(s, d) {
-  const I = ISS[T.link.issue], L4 = ['ยังไม่ถึง', 'เริ่มทำ', 'ทำได้', 'ทำได้ดี'];
-  return `<div class="ihd" style="--ic:${I.color}">หลักฐาน KPI ประเด็น ${esc(I.name)} · ${monthLabel(T.month)}</div>` + I.kpis.map((t, i) => `<div class="q"><div class="qt">${esc(t)}</div><div class="opts">${L4.map((l, v) => `<button class="${d.k[i] === v ? 'on' : ''}" onclick="tK('${s.sid}',${i},${v})">${v}<small>${l}</small></button>`).join('')}</div></div>`).join('') +
+  const I = ISS[T.link.issue];
+  return `<div class="ihd" style="--ic:${I.color}">หลักฐาน KPI ประเด็น ${esc(I.name)} · ${monthLabel(T.month)}</div>` + I.kpis.map((q, i) => `<div class="q"><div class="qt">KPI ${q.code} ${esc(q.t)}</div><div class="qk">ดูจาก: ${esc(q.src)}</div><div class="opts">${q.lv.map((l, v) => `<button class="${d.k[i] === v ? 'on' : ''}" onclick="tK('${s.sid}',${i},${v})">${v}<small>${esc(l)}</small></button>`).join('')}</div></div>`).join('') +
     `<div class="q"><div class="qt">สิ่งที่ทำกับนักเรียนในเดือนนี้ (กิจกรรม/วิธีช่วยเหลือ)</div><textarea oninput="tText('${s.sid}','action',this.value)" placeholder="เช่น พูดคุยรายบุคคล ติดตามสมุดแผนทุกสัปดาห์ ชวนทำเวร">${esc(d.action)}</textarea></div>
      <div class="q"><div class="qt">ข้อสังเกต/ผลที่เห็น/อุปสรรค</div><textarea oninput="tText('${s.sid}','note',this.value)">${esc(d.note)}</textarea></div>`;
 }
