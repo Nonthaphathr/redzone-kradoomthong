@@ -33,13 +33,20 @@ const tDraft = sid => T.draft[tKey(sid)] || (T.draft[tKey(sid)] = (() => {
   if (T.link.type === 'mon') {
     const v = r && r.v ? JSON.parse(JSON.stringify(r.v)) : {};
     const s = T.link.roster.find(x => x.sid === sid);
+    if (!r) carryForward(sid, sIssue(s), v);
     if (!r) { const cx = obsCtx(T.obs, sid, T.month); if (cx.dutyN) ISS[sIssue(s)].kpis.forEach(q => toolsOf(q.code).forEach((t, ti) => { if (t.type === 'ratio') (v[kk(q.code)] = v[kk(q.code)] || {})['t' + ti] = { d: cx.dutyN, k: cx.dutyDone }; })); }
     return { v, old: r && !r.v ? r.k : null, action: r ? r.action : '', note: r ? r.note : '' };
   }
   return { items: r ? Object.assign({}, r.items) : {}, concern: r ? r.concern : '' };
 })());
 const tLevels = sid => { const s = T.link.roster.find(x => x.sid === sid); return kpiPasses(sIssue(s), tDraft(sid).v, obsCtx(T.obs, sid, T.month)); };
-const tComplete = sid => { const d = tDraft(sid); return T.link.type === 'mon' ? tLevels(sid).every(x => x != null) : (IK.every(k => ISS[k].items.every(it => d.items[it.id] != null)) && !!d.concern); };
+// ยกยอดผลจากเดือนก่อน: เครื่องมือที่วัดครั้งเดียว/วัดไม่ทุกเดือน ไม่ต้องกรอกซ้ำ (ยกเว้นเวรที่นับใหม่ทุกเดือน) · r.at = เดือนที่วัดจริง
+function carryForward(sid, issue, v) {
+  const prev = Object.values(T.logs).filter(l => l.sid === sid && l.v && (T.month === 'final' ? l.month !== 'final' : l.month < T.month)).sort((a, b) => a.month.localeCompare(b.month));
+  ISS[issue].kpis.forEach(q => { const K = kk(q.code); toolsOf(q.code).forEach((t, ti) => { if (t.type === 'ratio') return;
+    for (let i = prev.length - 1; i >= 0; i--) { const r = ((prev[i].v || {})[K] || {})['t' + ti]; if (r && toolPass(t, r, { volH: 0 }) != null) { (v[K] = v[K] || {})['t' + ti] = Object.assign({}, r, { at: r.at || prev[i].month }); break; } } }); });
+}
+const tComplete = sid => { const d = tDraft(sid); return T.link.type === 'mon' ? tLevels(sid).some(x => x != null) : (IK.every(k => ISS[k].items.every(it => d.items[it.id] != null)) && !!d.concern); };
 
 function teacherHTML() {
   const c = S.cfg, L = T.link;
@@ -77,7 +84,7 @@ function tCard(s, mon) {
     <span class="no">${s.no}</span><span class="grow"><b>${esc(s.name)}</b>${mon ? `<div class="small mute">${esc(s.cls || '')}${s.cno ? ' เลขที่ ' + s.cno : ''} · <span style="color:${ISS[sIssue(s)].color}">${esc(ISS[sIssue(s)].name)}</span></div>` : ''}</span>
     ${rec ? `<span class="chip g">✓ ${by || 'บันทึกแล้ว'}</span>` : '<span class="chip n">ยังไม่บันทึก</span>'}</summary>
    ${open ? `<div class="tbody">${mon ? monBody(s, d) : rateBody(s, d)}
-     <div class="row" style="margin-top:14px"><button class="pri" onclick="tSave('${s.sid}')" ${tComplete(s.sid) ? '' : 'disabled'}>บันทึกและไปคนถัดไป</button>${tComplete(s.sid) ? '' : `<span class="small mute">${mon ? 'กรอกอย่างน้อย 1 เครื่องมือในทุก KPI' : 'ตอบให้ครบ 9 ข้อและเลือกประเด็นที่ห่วง'}</span>`}</div></div>` : ''}
+     <div class="row" style="margin-top:14px"><button class="pri" onclick="tSave('${s.sid}')" ${tComplete(s.sid) ? '' : 'disabled'}>บันทึกและไปคนถัดไป</button>${tComplete(s.sid) ? '' : `<span class="small mute">${mon ? 'กรอกผลอย่างน้อย 1 KPI' : 'ตอบให้ครบ 9 ข้อและเลือกประเด็นที่ห่วง'}</span>`}</div></div>` : ''}
   </details>`;
 }
 function rateBody(s, d) {
@@ -96,21 +103,21 @@ function toolInput(sid, q, t, ti, r, cx) {
   if (t.type === 'count0') body = `<div class="row" style="flex-wrap:nowrap">จำนวน ${num('n', '0')} วิชา/รายการ</div>`;
   if (t.type === 'hours') body = `<div class="row" style="flex-wrap:nowrap">ชั่วโมงจากเอกสารนอกระบบ ${num('x', '0')} ชม. <span class="small mute">+ จากแบบสังเกตในระบบ <b>${cx.volH}</b> ชม.</span></div>`;
   if (t.type === 'ratio') body = `<div class="row" style="flex-wrap:nowrap">ทำ ${num('k', 'ครั้ง', 90)} จากที่กำหนด ${num('d', 'ครั้ง', 90)} ครั้ง${cx.dutyN ? ` <span class="small mute">(แบบสังเกตเวรเดือนนี้: ${cx.dutyDone}/${cx.dutyN})</span>` : ''}</div>`;
-  return `<div class="kf tool"><div class="row" style="align-items:flex-start"><div class="grow"><b class="small">📄 ${esc(t.name)}</b>${t.main === false ? ' <span class="chip n">ตัวเสริม</span>' : ''}${t.owner ? `<div class="small mute">ผู้ใช้เครื่องมือ: ${esc(t.owner)}${t.when ? ' · ' + esc(t.when) : ''}</div>` : ''}</div><span id="tl-${sid}-${K}-${ti}" class="${pfCls(l)}">${pfTxt(l, '-')}</span></div>${body}<div class="small mute">เกณฑ์: ${esc(toolRule(t))}</div></div>`;
+  return `<div class="kf tool"><div class="row" style="align-items:flex-start"><div class="grow"><b class="small">📄 ${esc(t.name)}</b>${t.main === false ? ' <span class="chip n">ตัวเสริม</span>' : ''}${t.once ? ` <span class="chip b">จัดครั้งเดียว${t.month ? ' · ' + monthLabel(t.month) : ''}</span>` : ''}${r.at && r.at !== T.month ? ` <span class="chip y" id="cf-${sid}-${K}-${ti}">ยกมาจาก ${monthLabel(r.at)}</span>` : ''}${t.once && t.month === T.month && l == null ? '<div class="small" style="color:#b45309">⚠ เดือนนี้เป็นเดือนที่จัดกิจกรรมนี้ กรอกผลจากใบคะแนน</div>' : ''}${t.owner ? `<div class="small mute">ผู้ใช้เครื่องมือ: ${esc(t.owner)}${t.when ? ' · ' + esc(t.when) : ''}</div>` : ''}</div><span id="tl-${sid}-${K}-${ti}" class="${pfCls(l)}">${pfTxt(l, '-')}</span></div>${body}<div class="small mute">เกณฑ์: ${esc(toolRule(t))}</div></div>`;
 }
 function monBody(s, d) {
   const I = ISS[sIssue(s)], cx = obsCtx(T.obs, s.sid, T.month), lv = tLevels(s.sid);
   return `<div class="ihd" style="--ic:${I.color}">หลักฐาน KPI ประเด็น ${esc(I.name)} · ${monthLabel(T.month)}</div>` +
     (d.old ? `<div class="hint warn small">มีบันทึกแบบเดิม (ระดับ ${d.old.join(', ')}) กรอกใหม่เพื่อแทนที่</div>` : '') +
-    `<div class="hint small">กรอกตัวเลขจากใบคะแนน/แบบบันทึกของครูผู้จัดกิจกรรม เครื่องมือไหนเดือนนี้ยังไม่ได้ใช้ ปล่อยว่างได้ ขอให้มีอย่างน้อย 1 เครื่องมือต่อ KPI</div>` +
+    `<div class="hint small">กรอกตัวเลขจากใบคะแนน/แบบบันทึกของครูผู้จัดกิจกรรม เครื่องมือไหนเดือนนี้ยังไม่ได้ใช้ ปล่อยว่างได้ ผลที่เคยกรอกเดือนก่อนจะยกมาให้อัตโนมัติ (มีป้าย “ยกมาจาก…”) แก้ทับได้ถ้ามีการวัดใหม่</div>` +
     I.kpis.map((q, i) => { const raw = d.v[kk(q.code)] || {}; return `<div class="q kq"><div class="row"><div class="qt grow">KPI ${q.code} ${esc(q.t)}</div><span id="lv-${s.sid}-${i}" class="${pfCls(lv[i])}">${pfTxt(lv[i], 'ยังไม่กรอก')}</span></div>
       ${toolsOf(q.code).map((t, ti) => toolInput(s.sid, q, t, ti, raw['t' + ti] || {}, cx)).join('')}</div>`; }).join('') +
     `<div class="q"><div class="qt">สิ่งที่ทำกับนักเรียนในเดือนนี้ (กิจกรรม/วิธีช่วยเหลือ)</div><textarea oninput="tText('${s.sid}','action',this.value)" placeholder="เช่น พูดคุยรายบุคคล ติดตามสมุดแผนทุกสัปดาห์ ชวนทำเวร">${esc(d.action)}</textarea></div>
      <div class="q"><div class="qt">ข้อสังเกต/ผลที่เห็น/อุปสรรค</div><textarea oninput="tText('${s.sid}','note',this.value)">${esc(d.note)}</textarea></div>`;
 }
 const tRaw = (sid, K, ti) => { const v = tDraft(sid).v; v[K] = v[K] || {}; return (v[K]['t' + ti] = v[K]['t' + ti] || {}); };
-function tNum(sid, K, ti, f, val) { tRaw(sid, K, ti)[f] = val === '' ? null : +val; tLvPaint(sid); }
-function tLv(sid, K, ti, xi) { const r = tRaw(sid, K, ti); r.l = r.l === xi ? null : xi; render(); }
+function tNum(sid, K, ti, f, val) { const r = tRaw(sid, K, ti); r[f] = val === '' ? null : +val; r.at = T.month; const e = document.getElementById(`cf-${sid}-${K}-${ti}`); if (e) e.remove(); tLvPaint(sid); }
+function tLv(sid, K, ti, xi) { const r = tRaw(sid, K, ti); r.l = r.l === xi ? null : xi; r.at = T.month; render(); }
 function tLvPaint(sid) {
   const s = T.link.roster.find(x => x.sid === sid), I = ISS[sIssue(s)], lv = tLevels(sid);
   const cx = obsCtx(T.obs, sid, T.month);
@@ -198,7 +205,7 @@ function printSheet(L) {
     <div class="pn">วิธีบันทึก: ติ๊ก “มา/ทำ” เมื่อนักเรียนเข้าร่วมหรือทำเวรจริง แล้วติ๊กพฤติกรรมที่เห็นระหว่างกิจกรรม · ชั่วโมงจิตอาสานับจากกิจกรรมประเภทจิตอาสาเท่านั้น · นำผลไปกรอกในระบบที่แท็บ “บันทึกสังเกตกิจกรรม”</div>
     <div class="psg">ลงชื่อ ...................................................... ผู้สังเกต (ครูประจำชั้น)<br>(......................................................)</div></section>`;
   const blk = s => { const I = ISS[sIssue(s)]; return `<div class="pk"><div class="pkh" style="border-color:${I.color}"><b>${esc(s.name)}</b> · ${esc(s.cls || '')}${s.cno ? ' เลขที่ ' + s.cno : ''} · ประเด็น <b>${esc(I.name)}</b></div>
-    ${I.kpis.map(q => `<div class="pq"><b>KPI ${q.code}</b> ${esc(q.t)}${toolsOf(q.code).map(t => `<div>• ${esc(t.name)}: ${t.type === 'level' ? lvLabels(t).map(x => box + ' ' + esc(x.t)).join('&nbsp; ') : t.type === 'score' ? 'ได้ ........ จากคะแนนเต็ม ........' : t.type === 'count0' ? 'จำนวน ........ วิชา/รายการ' : t.type === 'hours' ? 'ชั่วโมงจากเอกสารนอกระบบ ........ ชม. (+ จากแบบสังเกต)' : 'ทำ ........ จากที่กำหนด ........ ครั้ง'}</div><div class="mute">เกณฑ์: ${esc(toolRule(t))}</div>`).join('')}<div>→ ผล KPI ${box} ผ่าน &nbsp; ${box} ไม่ผ่าน</div></div>`).join('')}
+    ${I.kpis.map(q => `<div class="pq"><b>KPI ${q.code}</b> ${esc(q.t)}${toolsOf(q.code).filter(t => !t.once || !t.month || t.month === T.month).map(t => `<div>• ${esc(t.name)}${t.once ? ' (จัดครั้งเดียว)' : ''}: ${t.type === 'level' ? lvLabels(t).map(x => box + ' ' + esc(x.t)).join('&nbsp; ') : t.type === 'score' ? 'ได้ ........ จากคะแนนเต็ม ........' : t.type === 'count0' ? 'จำนวน ........ วิชา/รายการ' : t.type === 'hours' ? 'ชั่วโมงจากเอกสารนอกระบบ ........ ชม. (+ จากแบบสังเกต)' : 'ทำ ........ จากที่กำหนด ........ ครั้ง'}</div><div class="mute">เกณฑ์: ${esc(toolRule(t))}</div>`).join('')}<div>→ ผล KPI ${box} ผ่าน &nbsp; ${box} ไม่ผ่าน</div></div>`).join('')}
     <div class="pq">สิ่งที่ทำ/ข้อสังเกต ..................................................................................................................................................</div></div>`; };
   const p2 = `<section class="pg">${hd('แบบบันทึกหลักฐาน KPI รายบุคคล ประจำเดือน ' + monthLabel(T.month))}
     <div class="pn">คัดลอกคะแนน/ตัวเลขจากใบคะแนนหรือแบบบันทึกของครูผู้จัดกิจกรรม (เครื่องมือตามไฟล์ DE) แล้วกรอกลงระบบ ระบบตัดสินผ่าน/ไม่ผ่านให้เอง</div>${roster.map(blk).join('')}

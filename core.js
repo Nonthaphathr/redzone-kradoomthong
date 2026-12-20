@@ -257,12 +257,14 @@ function analyzeRound(round) {
     return { st, r, sc, z, reds: as ? as.reds : [], issue: as ? as.issue : null, why: as ? as.why : '', concern: r ? r.concern : '' };
   });
 }
-function kpiOf(sid) {   // หลักฐาน KPI ล่าสุดของนักเรียน: เดือน 'final' ก่อน ไม่มีก็ใช้เดือนล่าสุดที่บันทึก · k = [1 ผ่าน / 0 ไม่ผ่าน] ต่อ KPI
-  const mine = Object.values(S.logs).filter(l => l.sid === sid && l.k && l.k.every(x => x === 0 || x === 1));
+function kpiOf(sid) {   // ต่อ KPI ใช้ผลล่าสุดที่มีของนักเรียน (เดือน 'final' มาก่อน ถ้าไม่มีใช้เดือนล่าสุดที่มีผล) · k = [1 ผ่าน / 0 ไม่ผ่าน / null ยังไม่มีผล]
+  const mine = Object.values(S.logs).filter(l => l.sid === sid && Array.isArray(l.k)).sort((a, b) => a.month.localeCompare(b.month));   // 'final' เรียงท้ายสุดเอง
   if (!mine.length) return null;
-  const f = mine.find(l => l.month === 'final'); const l = f || mine.sort((a, b) => a.month.localeCompare(b.month)).pop();
-  const p = l.k.filter(x => x === 1).length, n = l.k.length;
-  return { p, n, k: l.k, ok: n > 0 && 100 * p / n >= (S.cfg.need == null ? 50 : S.cfg.need), month: l.month };
+  const n = Math.max(...mine.map(l => l.k.length)), k = [];
+  for (let i = 0; i < n; i++) { let x = null; for (let j = mine.length - 1; j >= 0; j--) { const y = mine[j].k[i]; if (y === 0 || y === 1) { x = y; break; } } k.push(x); }
+  if (k.every(x => x == null)) return null;
+  const p = k.filter(x => x === 1).length;
+  return { p, n, k, have: k.filter(x => x != null).length, ok: n > 0 && 100 * p / n >= (S.cfg.need == null ? 50 : S.cfg.need), month: mine[mine.length - 1].month };
 }
 const kpiCell = kp => kp ? `<span class="chip ${kp.ok ? 'g' : 'r'}">${kp.ok ? '✓' : '✗'} ผ่าน ${kp.p}/${kp.n}</span>` : '-';
 function judge() {
