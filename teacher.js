@@ -13,6 +13,7 @@ async function bootTeacher() {
     T.link = await D.get(P('links') + '/' + TOKEN);
     if (!T.link) { T.err = 'ไม่พบลิงก์นี้ หรือแอดมินปิดลิงก์แล้ว'; return; }
     T.link.id = TOKEN;
+    if (T.link.teacher) T.name = T.link.teacher;
     await teacherReload();
     if (T.link.type === 'mon') T.month = T.link.month || MONTHS[1];
   } catch (e) { T.err = 'อ่านลิงก์ไม่สำเร็จ: ' + (e.code || e.message); }

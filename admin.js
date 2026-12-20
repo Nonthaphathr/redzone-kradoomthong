@@ -69,7 +69,8 @@ function homeHTML() {
   const pre = analyzeRound('pre'), done = pre.filter(r => r.sc).length, coh = Object.values(S.cohort).length;
   const post = S.students.filter(s => S.ratings['post_' + s.id]).length, logs = Object.keys(S.logs).length;
   const setup = [[S.students.length > 0, 'นำเข้ารายชื่อนักเรียน', 'set', 'roster'], [S.links.some(l => l.type === 'pre'), 'ออกลิงก์ให้ครูประเมินก่อน', 's1', 'links'], [done > 0, 'ครูประเมินแล้วอย่างน้อย 1 คน', 's1', 'dash'], [coh > 0, 'ยืนยันกลุ่ม Red Zone', 's1', 'cohort'], [logs > 0, 'เริ่มบันทึกติดตามรายเดือน', 's2', 'track'], [post > 0, 'ประเมินหลังกิจกรรม', 's3', 'result']];
-  return `<div class="kpis"><div class="kpi"><b>${S.students.length}</b><span>นักเรียนในทะเบียน (${S.classes.length} ห้อง)</span></div><div class="kpi"><b>${done}</b><span>ประเมินก่อนแล้ว (${pct(done, S.students.length)}%)</span></div><div class="kpi"><b>${coh}</b><span>กลุ่ม Red Zone ที่ยืนยัน</span></div><div class="kpi"><b>${post}</b><span>ประเมินหลังแล้ว</span></div></div>
+  const tile = (v, t, col) => `<div class="stat" style="--sc:${col}"><div class="st-t">${t}</div><div class="st-v">${v}</div></div>`;
+  return `<div class="stats">${tile(S.students.length + '<small>คน · ' + S.classes.length + ' ห้อง</small>', 'นักเรียนในทะเบียน', '#0f766e')}${tile(done + '<small>คน · ' + pct(done, S.students.length) + '%</small>', 'ประเมินก่อนแล้ว', '#14b8a6')}${tile(coh + '<small>คน</small>', 'กลุ่ม Red Zone ที่ยืนยัน', '#dc2626')}${tile(post + '<small>คน</small>', 'ประเมินหลังแล้ว', '#db2777')}</div>
   <div class="grid g3">
    <div class="card issue" style="--ic:#0f766e"><h3>ขั้น 1 วิเคราะห์เรดโซน</h3><p class="small">ครูประจำชั้นประเมินนักเรียนทุกคนด้วยแบบสั้น 9 ข้อ ระบบแบ่งเขียว/เหลือง/แดงรายประเด็น และจัดนักเรียนเข้าประเด็นเดียว</p><button class="pri" onclick="setTab('s1')">ไปขั้น 1</button></div>
    <div class="card issue" style="--ic:#2563eb"><h3>ขั้น 2 ติดตามเรดโซน</h3><p class="small">ผู้รับผิดชอบประเด็นบันทึกหลักฐาน KPI และสิ่งที่ทำกับนักเรียนกลุ่มแดงรายเดือน พร้อมตรวจกลางทาง</p><button class="pri" onclick="setTab('s2')">ไปขั้น 2</button></div>
@@ -79,29 +80,68 @@ function homeHTML() {
 }
 
 /* ---------- ลิงก์ ---------- */
+/* ครู: ตัวช่วย */
+const TCH = () => S.cfg.teachers || [];
+const tLabel = n => { const t = TCH().find(x => x.name === n); return t ? (t.nick ? t.nick + ' (' + t.name + ')' : t.name) : n; };
+const tShort = n => { const t = TCH().find(x => x.name === n); return t && t.nick ? t.nick : n; };
+const homeroom = c => Array.isArray(c.homeroom) ? c.homeroom : [];
+const hrText = c => homeroom(c).length ? homeroom(c).map(tShort).join(', ') : (c.teachers || '');
+function splitBy(list, n) { const out = [], size = Math.ceil(list.length / n); for (let i = 0; i < n; i++) { const p = list.slice(i * size, (i + 1) * size); if (p.length) out.push(p); } return out; }
+
 function linkForm(type) {
   const mon = type === 'mon';
-  return `<div class="card"><h3>ออกลิงก์ใหม่: ${ROUND_NAME[type]}</h3><div class="grid g4">
-   ${mon ? `<div><label>ประเด็น (ผู้รับผิดชอบ)</label><select id="lk-iss">${ISSUES.map(I => `<option value="${I.k}">${I.name} · ${esc(ownerOf(I.k))}</option>`).join('')}</select></div>
-          <div><label>เดือนเริ่มต้น</label><select id="lk-month">${MONTHS.map(m => `<option value="${m}" ${type === 'mon' && S.tab === 's3' && m === 'final' ? 'selected' : ''}>${monthLabel(m)}</option>`).join('')}</select></div>`
-      : `<div><label>ห้อง</label><select id="lk-cls">${S.classes.map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.teachers ? ' · ' + esc(c.teachers) : ''}</option>`).join('')}</select></div>
-          <div><label>เลขที่เริ่ม (ว่าง = ทั้งห้อง)</label><input id="lk-from" type="number" min="1"></div><div><label>ถึงเลขที่</label><input id="lk-to" type="number" min="1"></div>`}
-   <div><label>ป้ายกำกับลิงก์ (ไม่บังคับ)</label><input id="lk-label" placeholder="${mon ? 'เช่น ติดตามประเด็นจัดการตนเอง' : 'เช่น ครูที่ปรึกษาคู่ 1'}"></div></div>
-   <div class="row" style="margin-top:10px"><button class="pri" onclick="createLink('${type}')">+ สร้างลิงก์</button><span class="small mute">${mon ? '' : 'อยากให้ครูหลายคนแบ่งกันประเมินห้องเดียวกัน: สร้างหลายลิงก์คนละช่วงเลขที่ หรือส่งลิงก์เดียวให้ทุกคนแล้วให้เลือกช่วงเลขที่เอง'}</span></div></div>`;
+  if (mon) return `<div class="card"><h3>ออกลิงก์ใหม่: ${ROUND_NAME[type]}</h3><div class="grid g3">
+     <div><label>ประเด็น (ผู้รับผิดชอบ)</label><select id="lk-iss">${ISSUES.map(I => `<option value="${I.k}">${I.name} · ${esc(ownerOf(I.k))}</option>`).join('')}</select></div>
+     <div><label>เดือนเริ่มต้น</label><select id="lk-month">${MONTHS.map(m => `<option value="${m}" ${S.tab === 's3' && m === 'final' ? 'selected' : ''}>${monthLabel(m)}</option>`).join('')}</select></div>
+     <div><label>ป้ายกำกับลิงก์ (ไม่บังคับ)</label><input id="lk-label" placeholder="เช่น ติดตามประเด็นจัดการตนเอง"></div></div>
+     <div class="row" style="margin-top:10px"><button class="pri" onclick="createLink('mon')">+ สร้างลิงก์</button></div></div>`;
+  const noHR = S.classes.filter(c => !homeroom(c).length).length;
+  return `<div class="card"><h3>ออกลิงก์ให้ครูประจำชั้นทุกห้อง (แนะนำ)</h3>
+    <p class="small">ระบบสร้างลิงก์ <b>1 ลิงก์ต่อครู 1 คน</b> แล้วแบ่งนักเรียนในห้องตามเลขที่ให้เท่า ๆ กัน เช่น ห้องมีครู 2 คน นักเรียน 22 คน ได้ลิงก์ละ 11 คน${type === 'mid' ? ' (รอบกลางทางใช้เฉพาะนักเรียนกลุ่ม Red Zone)' : ''}</p>
+    ${noHR ? `<div class="hint warn">มี ${noHR} ห้องที่ยังไม่ได้กำหนดครูประจำชั้น ห้องนั้นจะได้ลิงก์เดียวทั้งห้อง <button class="sm" onclick="S.subs.set='roster';setTab('set')">ไปกำหนดครู</button></div>` : ''}
+    <div class="row"><button class="pri" onclick="bulkLinks('${type}')">⚡ ออกลิงก์ตามครูประจำชั้นทุกห้อง</button><span class="small mute">ห้องที่มีลิงก์รอบนี้อยู่แล้วจะข้าม ไม่สร้างซ้ำ</span></div></div>
+  <details class="card"><summary><b>ออกลิงก์ทีละห้อง หรือกำหนดเอง</b></summary><div class="grid g4" style="margin-top:10px">
+    <div><label>ห้อง</label><select id="lk-cls" onchange="render()">${S.classes.map(c => `<option value="${esc(c.id)}" ${S.lkCls === c.id ? 'selected' : ''}>${esc(c.name)}${hrText(c) ? ' · ' + esc(hrText(c)) : ''}</option>`).join('')}</select></div>
+    <div><label>วิธีแบ่ง</label><select id="lk-mode"><option value="hr">แบ่งตามครูประจำชั้นของห้อง</option><option value="all">ลิงก์เดียวทั้งห้อง</option><option value="range">กำหนดช่วงเลขที่เอง</option></select></div>
+    <div><label>เลขที่เริ่ม–ถึง (เฉพาะกำหนดเอง)</label><div class="row" style="flex-wrap:nowrap"><input id="lk-from" type="number" min="1" placeholder="จาก"><input id="lk-to" type="number" min="1" placeholder="ถึง"></div></div>
+    <div><label>ครูผู้ประเมิน (เฉพาะกำหนดเอง)</label><select id="lk-t"><option value="">— ไม่ระบุ —</option>${TCH().map(t => `<option value="${esc(t.name)}">${esc(t.nick || t.name)}</option>`).join('')}</select></div></div>
+    <div class="row" style="margin-top:10px"><button class="pri" onclick="createLink('${type}')">+ สร้างลิงก์</button></div></details>`;
+}
+function rosterFor(type, classId) { return S.students.filter(s => s.classId === classId && (type !== 'mid' || S.cohort[s.id])).sort((a, b) => a.no - b.no).map(s => ({ sid: s.id, no: s.no, name: s.name, classId: s.classId })); }
+function linkDocs(type, c, mode, opt) {
+  const all = rosterFor(type, c.id); if (!all.length) return [];
+  const base = { type, classId: c.id, className: c.name, issue: '', month: '', at: Date.now() };
+  if (mode === 'range') { const r = all.filter(s => (!opt.from || s.no >= opt.from) && (!opt.to || s.no <= opt.to)); return r.length ? [Object.assign({}, base, { from: opt.from || 0, to: opt.to || 0, roster: r, teacher: opt.teacher || '', label: opt.teacher ? tShort(opt.teacher) : '' })] : []; }
+  const hr = mode === 'hr' ? homeroom(c) : [];
+  if (!hr.length) return [Object.assign({}, base, { from: 0, to: 0, roster: all, teacher: '', label: hrText(c) })];
+  return splitBy(all, hr.length).map((part, i) => Object.assign({}, base, { from: part[0].no, to: part[part.length - 1].no, roster: part, teacher: hr[i], label: tShort(hr[i]) }));
+}
+async function saveLinks(docs) { const ops = docs.map(d => { const id = uid(16); d.id = id; const o = Object.assign({}, d); delete o.id; return { op: 'set', p: P('links') + '/' + id, o, replace: true }; }); await D.batch(ops); docs.forEach(d => S.links.unshift(d)); }
+async function bulkLinks(type) {
+  const docs = [], skip = [], empty = [];
+  for (const c of S.classes) { if (S.links.some(l => l.type === type && l.classId === c.id)) { skip.push(c.name); continue; } const ds = linkDocs(type, c, 'hr'); ds.length ? docs.push(...ds) : empty.push(c.name); }
+  if (!docs.length) { toast(skip.length ? 'ทุกห้องมีลิงก์รอบนี้แล้ว' : type === 'mid' ? 'ยังไม่มีนักเรียนกลุ่ม Red Zone' : 'ยังไม่มีรายชื่อนักเรียน'); return; }
+  await saveLinks(docs); render();
+  modal(`<h3>สร้างลิงก์แล้ว ${docs.length} ลิงก์</h3><p class="small">${skip.length ? 'ข้ามห้องที่มีลิงก์อยู่แล้ว: ' + esc(skip.join(', ')) + '<br>' : ''}${empty.length ? 'ห้องที่ไม่มีนักเรียนตามเงื่อนไข: ' + esc(empty.join(', ')) : ''}</p><button class="pri" onclick="copyAllLinks('${type}')">📋 คัดลอกข้อความส่งครูทุกลิงก์</button>`);
 }
 async function createLink(type) {
   const g = id => { const e = $('#' + id); return e ? e.value : ''; };
-  const cls = g('lk-cls'), issue = g('lk-iss'), from = +g('lk-from') || 0, to = +g('lk-to') || 0, label = g('lk-label').trim();
-  let roster = [];
   if (type === 'mon') {
-    const cs = Object.values(S.cohort).filter(c => c.issue === issue).sort((a, b) => a.classId.localeCompare(b.classId) || a.no - b.no);
-    roster = cs.map((c, i) => ({ sid: c.sid, no: i + 1, name: c.name, classId: c.classId, cls: className(c.classId) }));
-  } else {
-    roster = S.students.filter(s => s.classId === cls && (!from || s.no >= from) && (!to || s.no <= to) && (type !== 'mid' || S.cohort[s.id])).map(s => ({ sid: s.id, no: s.no, name: s.name, classId: s.classId }));
+    const issue = g('lk-iss'), cs = Object.values(S.cohort).filter(c => c.issue === issue).sort((a, b) => a.classId.localeCompare(b.classId) || a.no - b.no);
+    const roster = cs.map((c, i) => ({ sid: c.sid, no: i + 1, name: c.name, classId: c.classId, cls: className(c.classId) }));
+    if (!roster.length) { toast('ยังไม่มีนักเรียนในกลุ่ม Red Zone ของประเด็นนี้'); return; }
+    await saveLinks([{ type, classId: '', className: '', issue, from: 0, to: 0, label: g('lk-label').trim(), teacher: '', roster, month: g('lk-month'), at: Date.now() }]); toast('สร้างลิงก์แล้ว'); render(); return;
   }
-  if (!roster.length) { toast(type === 'mid' ? 'ห้องนี้ยังไม่มีนักเรียนในกลุ่ม Red Zone' : type === 'mon' ? 'ยังไม่มีนักเรียนในกลุ่ม Red Zone ของประเด็นนี้' : 'ไม่มีรายชื่อตามเงื่อนไข'); return; }
-  const id = uid(16), doc = { type, classId: cls || '', className: cls ? className(cls) : '', issue: issue || '', from, to, label, roster, month: type === 'mon' ? g('lk-month') : '', at: Date.now() };
-  await D.put(P('links') + '/' + id, doc); S.links.unshift(Object.assign({ id }, doc)); toast('สร้างลิงก์แล้ว'); render();
+  const c = S.classes.find(x => x.id === g('lk-cls')); if (!c) return; S.lkCls = c.id;
+  const docs = linkDocs(type, c, g('lk-mode'), { from: +g('lk-from') || 0, to: +g('lk-to') || 0, teacher: g('lk-t') });
+  if (!docs.length) { toast(type === 'mid' ? 'ห้องนี้ยังไม่มีนักเรียนในกลุ่ม Red Zone' : 'ไม่มีรายชื่อตามเงื่อนไข'); return; }
+  await saveLinks(docs); toast('สร้างแล้ว ' + docs.length + ' ลิงก์'); render();
+}
+function linkTitle(l) { return (l.className || (ISS[l.issue] || {}).name || '') + (l.from || l.to ? ' เลขที่ ' + (l.from || 1) + '–' + (l.to || 'สุดท้าย') : ''); }
+function copyAllLinks(type) {
+  const ls = S.links.filter(l => l.type === type).sort((a, b) => (a.className || '').localeCompare(b.className || '', 'th') || (a.from || 0) - (b.from || 0));
+  const txt = `ลิงก์${ROUND_NAME[type]} · ${S.cfg.schoolName}\n\n` + ls.map(l => `${l.teacher ? tShort(l.teacher) : (l.label || 'ครูประจำชั้น')} · ${linkTitle(l)} (${(l.roster || []).length} คน)\n${linkURL(l)}`).join('\n\n');
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('คัดลอกข้อความแล้ว วางใน LINE ได้เลย'), () => { closeModal(); modal(`<p>คัดลอกข้อความนี้</p><textarea rows="10" onfocus="this.select()">${esc(txt)}</textarea>`); });
 }
 function linkProgress(l) {
   const n = (l.roster || []).length;
@@ -111,9 +151,12 @@ function linkProgress(l) {
 function linksList(types) {
   const ls = S.links.filter(l => types.includes(l.type));
   if (!ls.length) return '<div class="card mute">ยังไม่มีลิงก์</div>';
-  return `<div class="card"><h3>ลิงก์ที่ออกแล้ว (${ls.length})</h3>${ls.map(l => { const [d, n] = linkProgress(l); return `<div class="linkrow"><div class="grow"><b>${ROUND_NAME[l.type]}</b> · ${esc(l.className || ISS[l.issue].name)}${l.from || l.to ? ' เลขที่ ' + (l.from || 1) + '–' + (l.to || 'สุดท้าย') : ''}${l.label ? ' · ' + esc(l.label) : ''}
-    <div class="pbar" style="margin:4px 0"><i style="width:${pct(d, n)}%"></i></div><span class="small mute">${d}/${n} คน · ${new Date(l.at).toLocaleDateString('th-TH')}</span></div>
-    <div class="row"><button class="sm" onclick="copyLink('${l.id}')">คัดลอกลิงก์</button><button class="sm ghost" onclick="window.open(linkURL(S.links.find(x=>x.id==='${l.id}')),'_blank')">เปิด</button><button class="sm ghost" onclick="qrLink('${l.id}')">QR</button><button class="sm dng" onclick="delLink('${l.id}')">ลบ</button></div></div>`; }).join('')}</div>`;
+  const groups = {}; ls.forEach(l => { const k = l.className || (ISS[l.issue] || {}).name || '-'; (groups[k] = groups[k] || []).push(l); });
+  const keys = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'th'));
+  return `<div class="card"><div class="row"><h3 class="grow" style="margin:0">ลิงก์ที่ออกแล้ว (${ls.length})</h3>${types.length === 1 ? `<button class="sm" onclick="copyAllLinks('${types[0]}')">📋 คัดลอกข้อความส่งครูทั้งหมด</button>` : ''}</div>
+   ${keys.map(k => `<div class="lgrp"><div class="lgh">${esc(k)}</div>${groups[k].sort((a, b) => (a.from || 0) - (b.from || 0)).map(l => { const [d, n] = linkProgress(l); return `<div class="linkrow"><div class="lwho">${l.teacher ? `<b>${esc(tShort(l.teacher))}</b>` : `<b>${esc(l.label || ROUND_NAME[l.type])}</b>`}<div class="small mute">${ROUND_NAME[l.type]}${l.from || l.to ? ' · เลขที่ ' + (l.from || 1) + '–' + (l.to || 'สุดท้าย') : ' · ทั้งห้อง'}${l.month ? ' · ' + monthLabel(l.month) : ''}</div></div>
+    <div class="grow" style="min-width:160px"><div class="pbar"><i style="width:${pct(d, n)}%"></i></div><span class="small mute">${d}/${n} คน</span></div>
+    <div class="row"><button class="sm" onclick="copyLink('${l.id}')">คัดลอก</button><button class="sm ghost" onclick="window.open(linkURL(S.links.find(x=>x.id==='${l.id}')),'_blank')">เปิด</button><button class="sm ghost" onclick="qrLink('${l.id}')">QR</button><button class="sm dng" onclick="delLink('${l.id}')">ลบ</button></div></div>`; }).join('')}</div>`).join('')}</div>`;
 }
 function copyLink(id) { const u = linkURL(S.links.find(l => l.id === id)); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('คัดลอกลิงก์แล้ว'), () => modal(`<p>คัดลอกลิงก์นี้</p><input value="${esc(u)}" onfocus="this.select()">`)); }
 function qrLink(id) { const u = linkURL(S.links.find(l => l.id === id)); modal('<div id="qrbox" style="display:grid;place-items:center;padding:10px"></div><p class="small mute" style="word-break:break-all">' + esc(u) + '</p>'); if (window.QRCode) new QRCode($('#qrbox'), { text: u, width: 240, height: 240 }); else $('#qrbox').textContent = 'โหลดตัวสร้าง QR ไม่สำเร็จ'; }
@@ -130,17 +173,34 @@ function s1HTML() {
 const needRoster = () => '<div class="card hint warn">ยังไม่มีรายชื่อนักเรียน <button class="sm" onclick="S.subs.set=\'roster\';setTab(\'set\')">ไปนำเข้ารายชื่อ</button></div>';
 function dashHTML() {
   if (!S.students.length) return needRoster();
-  const rows = analyzeRound('pre'), done = rows.filter(r => r.sc), cut = S.cfg.cut;
+  const rows = analyzeRound('pre'), done = rows.filter(r => r.sc), cut = S.cfg.cut, N = S.students.length;
   const cnt = k => ['g', 'y', 'r'].map(z => done.filter(r => r.z[k] === z).length);
   const redAny = done.filter(r => r.reds.length), multi = done.filter(r => r.reds.length > 1);
-  const byClass = S.classes.map(c => { const rs = rows.filter(r => r.st.classId === c.id), d = rs.filter(r => r.sc); return { c, n: rs.length, d: d.length, red: Object.fromEntries(IK.map(k => [k, d.filter(r => r.reds.includes(k)).length])) }; });
-  return `<div class="kpis"><div class="kpi"><b>${done.length}/${S.students.length}</b><span>ประเมินแล้ว (${pct(done.length, S.students.length)}%)</span></div><div class="kpi"><b>${redAny.length}</b><span>มีแดงอย่างน้อย 1 ประเด็น</span></div><div class="kpi"><b>${multi.length}</b><span>แดงซ้อนหลายประเด็น</span></div><div class="kpi"><b>${S.cfg.cap * 3}</b><span>เพดานกลุ่มเป้าหมาย (${S.cfg.cap} คน/ประเด็น)</span></div></div>
-  <div class="grid g3">${ISSUES.map(I => { const [g, y, r] = cnt(I.k); return `<div class="card issue" style="--ic:${I.color}"><h3>${I.name}</h3>${zbar(g, y, r)}<div class="small" style="margin-top:6px"><span class="dot zg"></span>เขียว ${g} <span class="dot zy"></span>เหลือง ${y} <span class="dot zr"></span>แดง ${r}</div><div class="small mute">ผู้ดูแล: ${esc(ownerOf(I.k))}</div></div>`; }).join('')}</div>
-  <div class="card"><h3>ความคืบหน้าและจำนวนแดงรายห้อง</h3><div class="tw"><table><tr><th>ห้อง</th><th class="c">ประเมินแล้ว</th>${ISSUES.map(I => `<th class="c">แดง ${I.name}</th>`).join('')}</tr>
-   ${byClass.map(b => `<tr><td>${esc(b.c.name)}</td><td class="c">${b.d}/${b.n} <div class="pbar"><i style="width:${pct(b.d, b.n)}%"></i></div></td>${IK.map(k => `<td class="c">${b.red[k] || '<span class="mute">0</span>'}</td>`).join('')}</tr>`).join('')}</table></div></div>
-  <div class="card"><h3>เกณฑ์แบ่งสี (คะแนนรวมต่อประเด็น 0-9)</h3><div class="row"><label>แดง ถึง</label><input id="cut-r" type="number" min="0" max="8" value="${cut.red}" style="width:80px"><label>เหลือง ถึง</label><input id="cut-y" type="number" min="1" max="8" value="${cut.yellow}" style="width:80px"><button class="pri sm" onclick="saveCut()">บันทึกเกณฑ์</button></div>
-   <p class="small mute">ตอนนี้: <span class="chip r">แดง 0–${cut.red}</span> <span class="chip y">เหลือง ${cut.red + 1}–${cut.yellow}</span> <span class="chip g">เขียว ${cut.yellow + 1}–9</span> ปรับให้กลุ่มแดงมีขนาดที่ครูดูแลรายคนได้ แล้วค่อยยืนยันกลุ่มในขั้นที่ 3 (เลือกกลุ่ม Red Zone)</p></div>
-  <div class="row noprint"><button class="ghost" onclick="exportPreCSV()">⬇ ส่งออกผลคัดกรอง (CSV)</button></div>`;
+  const byClass = S.classes.map(c => { const rs = rows.filter(r => r.st.classId === c.id), d = rs.filter(r => r.sc); return { c, n: rs.length, d: d.length, red: Object.fromEntries(IK.map(k => [k, d.filter(r => r.issue === k).length])) }; });
+  const tile = (v, unit, t, sub, col) => `<div class="stat" style="--sc:${col}"><div class="st-t">${t}</div><div class="st-v">${v}<small>${unit}</small></div><div class="st-s">${sub}</div></div>`;
+  const cell = (v, col) => v ? `<span class="pill" style="--pc:${col}">${v}</span>` : '<span class="mute">–</span>';
+  return `<div class="stats">
+    ${tile(done.length, '/' + N + ' คน', 'ครูประเมินแล้ว', `<div class="pbar"><i style="width:${pct(done.length, N)}%"></i></div>${pct(done.length, N)}%`, '#0f766e')}
+    ${tile(redAny.length, 'คน', 'มีแดงอย่างน้อย 1 ประเด็น', pct(redAny.length, done.length) + '% ของที่ประเมินแล้ว', '#dc2626')}
+    ${tile(multi.length, 'คน', 'แดงซ้อนหลายประเด็น', 'ระบบจัดเข้าประเด็นเดียวให้แล้ว', '#f59e0b')}
+    ${tile(S.cfg.cap * 3, 'คน', 'กลุ่มเป้าหมายรับได้', S.cfg.cap + ' คน ต่อประเด็น', '#2563eb')}</div>
+  <div class="grid g3">${ISSUES.map(I => { const [g, y, r] = cnt(I.k), asg = done.filter(x => x.issue === I.k).length; return `<div class="card icard" style="--ic:${I.color}">
+    <div class="ich"><h3>${I.name}</h3><span class="small mute">${esc(ownerOf(I.k))}</span></div>
+    <div class="ibig"><b>${r}</b><span>คน อยู่โซนแดง</span></div>
+    ${zbar(g, y, r)}
+    <div class="z3"><div><span class="dot zg"></span>เขียว<b>${g}</b></div><div><span class="dot zy"></span>เหลือง<b>${y}</b></div><div><span class="dot zr"></span>แดง<b>${r}</b></div></div>
+    <div class="ifoot">จัดเข้าประเด็นนี้ (1 คน 1 ประเด็น): <b>${asg}</b> คน</div></div>`; }).join('')}</div>
+  <div class="grid g21">
+   <div class="card"><h3>รายห้อง</h3><div class="tw"><table><tr><th>ห้อง</th><th>ครูประจำชั้น</th><th style="width:28%">ประเมินแล้ว</th>${ISSUES.map(I => `<th class="c">${I.name}</th>`).join('')}</tr>
+    ${byClass.map(b => `<tr><td><b>${esc(b.c.name)}</b></td><td class="small">${esc(hrText(b.c)) || '<span class="mute">–</span>'}</td><td><div class="row" style="flex-wrap:nowrap"><div class="pbar grow"><i style="width:${pct(b.d, b.n)}%"></i></div><span class="small" style="min-width:52px;text-align:right">${b.d}/${b.n}</span></div></td>${ISSUES.map(I => `<td class="c">${cell(b.red[I.k], I.color)}</td>`).join('')}</tr>`).join('')}</table></div>
+    <p class="small mute" style="margin:6px 0 0">ตัวเลขในช่องประเด็น = จำนวนนักเรียนที่ระบบจัดเข้าประเด็นนั้น (คนละ 1 ประเด็น)</p></div>
+   <div class="card next"><h3>ขั้นต่อไป</h3>
+    <ol class="steps"><li class="${done.length ? 'ok' : ''}">ครูประจำชั้นประเมินให้ครบ <span class="mute">(${done.length}/${N})</span></li><li>ดูว่ากลุ่มแดงแต่ละประเด็นมีขนาดพอดีหรือไม่ ถ้าเยอะเกินให้ปรับเกณฑ์ด้านล่าง</li><li>เลือกและยืนยันกลุ่ม Red Zone</li></ol>
+    <button class="pri" style="width:100%" onclick="setSub('s1','cohort')">ไปเลือกกลุ่ม Red Zone →</button>
+    <button class="ghost" style="width:100%;margin-top:8px" onclick="exportPreCSV()">⬇ ส่งออกผลคัดกรอง (CSV)</button></div></div>
+  <details class="card"><summary><b>ปรับเกณฑ์แบ่งสี</b> <span class="small mute">· ตอนนี้ แดง 0–${cut.red} · เหลือง ${cut.red + 1}–${cut.yellow} · เขียว ${cut.yellow + 1}–9 (คะแนนรวมต่อประเด็น 0–9)</span></summary>
+   <div class="row" style="margin-top:10px"><label>แดง ถึง</label><input id="cut-r" type="number" min="0" max="8" value="${cut.red}" style="width:80px"><label>เหลือง ถึง</label><input id="cut-y" type="number" min="1" max="8" value="${cut.yellow}" style="width:80px"><button class="pri sm" onclick="saveCut()">บันทึกเกณฑ์</button></div>
+   <p class="small mute">ปรับให้กลุ่มแดงมีขนาดที่ครูดูแลรายคนได้ แล้วค่อยยืนยันกลุ่มในขั้นเลือกกลุ่ม Red Zone</p></details>`;
 }
 async function saveCut() {
   const r = +$('#cut-r').value, y = +$('#cut-y').value; if (!(r >= 0 && y > r && y <= 8)) { toast('เกณฑ์ไม่ถูกต้อง (แดงต้องน้อยกว่าเหลือง และเหลืองไม่เกิน 8)'); return; }
@@ -253,7 +313,7 @@ function previewLink(id) { const l = S.links.find(x => x.id === id); teacherPrev
 /* ---------- ตั้งค่า ---------- */
 function setHTML() {
   const sub = S.subs.set;
-  return `<h2>ตั้งค่า</h2>` + subNav('set', [['brand', 'ชื่อ โลโก้ ไอคอน'], ['params', 'ปีงบประมาณ เกณฑ์ ผู้รับผิดชอบ'], ['roster', 'ทะเบียนนักเรียน'], ['data', 'ข้อมูล ส่งออก ล้างข้อมูล']]) + ({ brand: brandHTML, params: paramsHTML, roster: rosterHTML, data: dataHTML })[sub]();
+  return `<h2>ตั้งค่า</h2>` + subNav('set', [['brand', 'ชื่อ โลโก้ ไอคอน'], ['params', 'ปีงบประมาณ เกณฑ์ ผู้รับผิดชอบ'], ['teachers', 'ครู'], ['roster', 'ทะเบียนนักเรียน'], ['data', 'ข้อมูล ส่งออก ล้างข้อมูล']]) + ({ brand: brandHTML, params: paramsHTML, teachers: teachersHTML, roster: rosterHTML, data: dataHTML })[sub]();
 }
 function brandHTML() {
   const c = S.cfg;
@@ -293,16 +353,16 @@ async function saveParams() {
 
 function rosterHTML() {
   return `<div class="card"><h3>นำเข้ารายชื่อนักเรียนและห้อง ด้วยไฟล์ template</h3>
-   <ol class="small"><li>ดาวน์โหลดไฟล์ template แล้วเปิดด้วย Excel / Google Sheets</li><li>กรอกคอลัมน์ <b>ชั้น/ห้อง · เลขที่ · ชื่อ-สกุล · ครูประจำชั้น</b> (คอลัมน์ครูไม่บังคับ) ได้หลายห้องในไฟล์เดียว</li><li>บันทึกเป็น .csv หรือ .xlsx แล้วเลือกไฟล์ด้านล่าง</li></ol>
+   <ol class="small"><li>ดาวน์โหลดไฟล์ template แล้วเปิดด้วย Excel / Google Sheets</li><li>กรอกคอลัมน์ <b>ชั้น/ห้อง · เลขที่ · ชื่อ-สกุล · ครูประจำชั้น</b> (ใส่ชื่อเรียกครู คั่นด้วยจุลภาคถ้ามีหลายคน เช่น ครูวิท, ครูตั๋น · ไม่บังคับ) ได้หลายห้องในไฟล์เดียว</li><li>บันทึกเป็น .csv หรือ .xlsx แล้วเลือกไฟล์ด้านล่าง</li></ol>
    <div class="row"><button class="pri" onclick="dlTemplate()">⬇ ดาวน์โหลด template (.csv)</button></div>
    <div class="drop" style="margin-top:10px"><input type="file" id="ros-file" accept=".csv,.tsv,.txt,.xlsx,.xls" onchange="readRosterFile(this.files[0])"><div class="small mute" style="margin-top:6px">ชื่อซ้ำกับของเดิม (ห้อง+เลขที่เดียวกัน) จะอัปเดต ไม่ซ้ำซ้อน</div></div>
    <div id="ros-prev"></div>
    <details style="margin-top:10px"><summary class="small">หรือวางข้อความจาก Excel (เลขที่, ชื่อ-สกุล, ห้อง)</summary><textarea id="ros-txt" rows="5" placeholder="1&#9;เด็กชายตัวอย่าง หนึ่ง&#9;ม.1/1"></textarea><div class="row" style="margin-top:8px"><button onclick="importRosterText()">นำเข้าจากข้อความ</button></div></details>
    <div class="small mute" style="margin-top:8px">ตอนนี้มี ${S.students.length} คน ${S.classes.length} ห้อง</div></div>
-  <div class="card"><h3>ห้องเรียนและครูประจำชั้น</h3>${S.classes.length ? `<div class="tw"><table><tr><th>ห้อง</th><th class="c">นักเรียน</th><th>ครูประจำชั้น (ไว้แสดงในรายการลิงก์)</th><th></th></tr>${S.classes.map(c => `<tr><td>${esc(c.name)}</td><td class="c">${S.students.filter(s => s.classId === c.id).length}</td><td><input value="${esc(c.teachers || '')}" onchange="saveTeachers('${esc(c.id)}',this.value)" placeholder="ชื่อครู"></td><td><button class="sm dng" onclick="delClass('${esc(c.id)}')">ลบห้อง</button></td></tr>`).join('')}</table></div>` : '<span class="mute">ยังไม่มีห้อง</span>'}</div>`;
+  <div class="card"><h3>ห้องเรียนและครูประจำชั้น</h3><p class="small mute" style="margin-top:-4px">ลำดับที่กดเลือกคือลำดับการแบ่งเลขที่ เช่น ครูคนแรกได้ครึ่งแรกของห้อง · แก้รายชื่อครูได้ที่ ตั้งค่า &gt; ครู</p>${S.classes.length ? `<div class="tw"><table><tr><th>ห้อง</th><th class="c">นักเรียน</th><th>ครูประจำชั้น (กดเลือกได้หลายคน ใช้แบ่งลิงก์ประเมิน)</th><th></th></tr>${S.classes.map(c => `<tr><td><b>${esc(c.name)}</b></td><td class="c">${S.students.filter(s => s.classId === c.id).length}</td><td><div class="chips tpick">${TCH().map(t => `<button class="${homeroom(c).includes(t.name) ? 'on' : ''}" title="${esc(t.name)}" onclick="toggleHR('${esc(c.id)}','${esc(t.name)}')">${esc(t.nick || t.name)}</button>`).join('')}</div>${!homeroom(c).length && c.teachers ? `<div class="small mute">จากไฟล์: ${esc(c.teachers)}</div>` : ''}</td><td><button class="sm dng" onclick="delClass('${esc(c.id)}')">ลบห้อง</button></td></tr>`).join('')}</table></div>` : '<span class="mute">ยังไม่มีห้อง</span>'}</div>`;
 }
 function dlTemplate() {
-  const rows = [['ชั้น/ห้อง', 'เลขที่', 'ชื่อ-สกุล', 'ครูประจำชั้น'], ['ม.1/1', 1, 'เด็กชายตัวอย่าง หนึ่ง', 'ครูตัวอย่าง'], ['ม.1/1', 2, 'เด็กหญิงตัวอย่าง สอง', 'ครูตัวอย่าง'], ['ม.2/1', 1, 'เด็กชายตัวอย่าง สาม', 'ครูตัวอย่าง อีกท่าน']];
+  const rows = [['ชั้น/ห้อง', 'เลขที่', 'ชื่อ-สกุล', 'ครูประจำชั้น'], ['ม.1/1', 1, 'เด็กชายตัวอย่าง หนึ่ง', 'ครูวิท, ครูตั๋น'], ['ม.1/1', 2, 'เด็กหญิงตัวอย่าง สอง', 'ครูวิท, ครูตั๋น'], ['ม.2/1', 1, 'เด็กชายตัวอย่าง สาม', 'ครูเด']];
   const csv = '\ufeff' + rows.map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(',')).join('\r\n');
   const u = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), el = document.createElement('a');
   el.href = u; el.download = 'template-รายชื่อนักเรียน.csv'; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000);
@@ -340,7 +400,7 @@ async function readRosterFile(file) {
 }
 async function commitRoster() {
   if (!ROS_PENDING || !ROS_PENDING.length) return; const ops = [], cls = {};
-  ROS_PENDING.forEach(x => { const classId = slug(x.cn), id = classId + '-' + String(x.no).padStart(2, '0'); cls[classId] = cls[classId] || { name: x.cn }; if (x.teacher) cls[classId].teachers = x.teacher; ops.push({ op: 'set', p: P('students') + '/' + id, o: { no: x.no, name: x.name, classId } }); });
+  ROS_PENDING.forEach(x => { const classId = slug(x.cn), id = classId + '-' + String(x.no).padStart(2, '0'); cls[classId] = cls[classId] || { name: x.cn }; if (x.teacher) { cls[classId].teachers = x.teacher; const hr = matchTeachers(x.teacher); if (hr.length) cls[classId].homeroom = hr; } ops.push({ op: 'set', p: P('students') + '/' + id, o: { no: x.no, name: x.name, classId } }); });
   Object.entries(cls).forEach(([id, o]) => ops.push({ op: 'set', p: P('classes') + '/' + id, o }));
   const n = ROS_PENDING.length; ROS_PENDING = null; await D.batch(ops); await loadAll(); render(); toast('นำเข้า ' + n + ' คน');
 }
@@ -360,6 +420,26 @@ function toggleSample() {
   const u = new URL(location.href), base = location.origin + location.pathname;
   if (DEMO && FIREBASE_CONFIG) location.href = base; else if (!DEMO) location.href = base + '?demo=1&admin=1&seed=2'; else toast('ยังไม่ได้เชื่อม Firebase จึงเป็นโหมดตัวอย่างอยู่แล้ว');
 }
+function matchTeachers(txt) { return String(txt).split(/\s*(?:,|\/|;|\||และ)\s*|\s{2,}/).map(s => s.trim()).filter(Boolean).map(s => { const n = s.replace(/^(ครู|นาย|นางสาว|นาง)\s*/, ''); const t = TCH().find(t => t.name === s || t.nick === s || t.nick === 'ครู' + n || t.name.replace(/^(นาย|นางสาว|นาง)/, '').startsWith(n)); return t && t.name; }).filter((v, i, a) => v && a.indexOf(v) === i); }
+async function toggleHR(id, name) { const c = S.classes.find(x => x.id === id); if (!c) return; const hr = homeroom(c).slice(), i = hr.indexOf(name); i < 0 ? hr.push(name) : hr.splice(i, 1); c.homeroom = hr; c.teachers = hr.map(tShort).join(', '); await D.set(P('classes') + '/' + id, { homeroom: hr, teachers: c.teachers }); render(); }
+function teachersHTML() {
+  return `<div class="card"><h3>รายชื่อครู (${TCH().length} คน)</h3><p class="small mute">ใช้เลือกครูประจำชั้นและออกลิงก์ตามครู · ระบบเก็บเฉพาะชื่อ ชื่อเรียก และตำแหน่ง</p>
+   <div class="tw"><table><tr><th style="width:40px">#</th><th>ชื่อ-สกุล</th><th>ชื่อเรียก (แสดงในลิงก์)</th><th>ตำแหน่ง</th><th>ห้องที่ประจำชั้น</th><th></th></tr>
+   ${TCH().map((t, i) => `<tr><td>${i + 1}</td><td><input class="t-name" value="${esc(t.name)}"></td><td><input class="t-nick" value="${esc(t.nick || '')}"></td><td><input class="t-pos" value="${esc(t.pos || '')}"></td><td class="small">${esc(S.classes.filter(c => homeroom(c).includes(t.name)).map(c => c.name).join(', ')) || '<span class="mute">–</span>'}</td><td><button class="sm dng" onclick="delTeacher(${i})">ลบ</button></td></tr>`).join('')}
+   <tr><td>+</td><td><input id="nt-name" placeholder="ชื่อ-สกุล"></td><td><input id="nt-nick" placeholder="เช่น ครูนนท์"></td><td><input id="nt-pos" placeholder="ครู"></td><td></td><td></td></tr></table></div>
+   <div class="row" style="margin-top:10px"><button class="pri" onclick="saveTeacherList()">บันทึกรายชื่อครู</button><button class="ghost" onclick="resetTeachers()">คืนค่ารายชื่อเริ่มต้น</button></div></div>`;
+}
+async function saveTeacherList() {
+  const names = [...document.querySelectorAll('.t-name')], nicks = [...document.querySelectorAll('.t-nick')], poss = [...document.querySelectorAll('.t-pos')];
+  const list = names.map((e, i) => ({ name: e.value.trim(), nick: nicks[i].value.trim(), pos: poss[i].value.trim() })).filter(t => t.name);
+  const nn = $('#nt-name').value.trim(); if (nn) list.push({ name: nn, nick: $('#nt-nick').value.trim(), pos: $('#nt-pos').value.trim() || 'ครู' });
+  const old = TCH(), ren = {}; names.forEach((e, i) => { if (old[i] && old[i].name !== e.value.trim() && e.value.trim()) ren[old[i].name] = e.value.trim(); });
+  S.cfg.teachers = list; await D.set('settings/main', { teachers: list });
+  if (Object.keys(ren).length) { const ops = []; S.classes.forEach(c => { if (homeroom(c).some(n => ren[n])) { c.homeroom = homeroom(c).map(n => ren[n] || n); c.teachers = c.homeroom.map(tShort).join(', '); ops.push({ op: 'set', p: P('classes') + '/' + c.id, o: { homeroom: c.homeroom, teachers: c.teachers } }); } }); if (ops.length) await D.batch(ops); }
+  render(); toast('บันทึกรายชื่อครูแล้ว');
+}
+function delTeacher(i) { const t = TCH()[i]; ask(`ลบ <b>${esc(t.name)}</b> ออกจากรายชื่อครู?`, async () => { S.cfg.teachers = TCH().filter((_, j) => j !== i); await D.set('settings/main', { teachers: S.cfg.teachers }); render(); toast('ลบแล้ว'); }, 'ลบ'); }
+function resetTeachers() { ask('คืนค่ารายชื่อครูเป็นค่าเริ่มต้นของโรงเรียน?', async () => { S.cfg.teachers = DEF.teachers.slice(); await D.set('settings/main', { teachers: S.cfg.teachers }); render(); toast('คืนค่าแล้ว'); }); }
 async function saveTeachers(id, v) { await D.set(P('classes') + '/' + id, { teachers: v.trim() }); const c = S.classes.find(x => x.id === id); if (c) c.teachers = v.trim(); toast('บันทึกแล้ว'); }
 function delClass(id) { ask(`ลบห้อง <b>${esc(className(id))}</b> พร้อมรายชื่อนักเรียนในห้อง? (ผลประเมินที่บันทึกไว้แล้วจะไม่ถูกลบ)`, async () => { const ops = S.students.filter(s => s.classId === id).map(s => ({ op: 'del', p: P('students') + '/' + s.id })); ops.push({ op: 'del', p: P('classes') + '/' + id }); await D.batch(ops); await loadAll(); render(); toast('ลบห้องแล้ว'); }, 'ลบห้อง'); }
 
@@ -407,12 +487,12 @@ async function seedDemo(level) {
   const cls = [['ม.1/1', 22], ['ม.2/1', 20], ['ม.3/1', 21], ['ม.4/1', 20], ['ม.5/1', 18], ['ม.6/1', 19]], ops = [];
   const rate = (round, sid, classId, bias, linkId, by, items) => ops.push({ op: 'set', p: P('ratings') + '/' + round + '_' + sid, o: { round, sid, classId, items, concern: '', by, linkId, at: Date.now() }, replace: true });
   const roster = {};
-  cls.forEach(([cn, n]) => { const classId = slug(cn); ops.push({ op: 'set', p: P('classes') + '/' + classId, o: { name: cn, teachers: 'ครูตัวอย่าง ' + cn } }); roster[classId] = [];
+  cls.forEach(([cn, n]) => { const classId = slug(cn); ops.push({ op: 'set', p: P('classes') + '/' + classId, o: { name: cn, homeroom: [DEF.teachers[2 + (cls.findIndex(x => x[0] === cn) * 2) % 13].name, DEF.teachers[3 + (cls.findIndex(x => x[0] === cn) * 2) % 12].name] } }); roster[classId] = [];
     for (let i = 1; i <= n; i++) { const id = classId + '-' + String(i).padStart(2, '0'), name = (i % 2 ? 'เด็กชาย' : 'เด็กหญิง') + names[(i * 7 + cn.length) % names.length] + ' ' + names[(i * 3) % names.length] + 'พงศ์'; ops.push({ op: 'set', p: P('students') + '/' + id, o: { no: i, name, classId } }); roster[classId].push({ sid: id, no: i, name, classId }); } });
-  const lid = {}; cls.forEach(([cn]) => { const classId = slug(cn); lid[classId] = 'demo' + classId.replace(/[^a-z0-9]/gi, '') + 'pre'; ops.push({ op: 'set', p: P('links') + '/' + lid[classId], o: { type: 'pre', classId, className: cn, issue: '', from: 0, to: 0, label: 'ตัวอย่าง', roster: roster[classId], month: '', at: Date.now() }, replace: true }); });
+  const lid = {}; S.students = []; cls.forEach(([cn]) => { const classId = slug(cn), co = ops.find(o => o.p === P('classes') + '/' + classId).o; S.students = roster[classId].map(r => ({ id: r.sid, no: r.no, name: r.name, classId })); linkDocs('pre', { id: classId, name: cn, homeroom: co.homeroom }, 'hr').forEach((d, i) => { const id = 'demo' + classId.replace(/[^a-z0-9]/gi, '') + 'pre' + i; d.roster.forEach(r => lid[r.sid] = id); ops.push({ op: 'set', p: P('links') + '/' + id, o: d, replace: true }); }); });
   const gen = (risk) => { const items = {}; ISSUES.forEach(I => { const weak = rnd() < risk; I.items.forEach(it => { items[it.id] = weak ? Math.floor(rnd() * 2.2) : 1 + Math.floor(rnd() * 3); }); }); return items; };
   const pre = {};
-  cls.forEach(([cn]) => { const classId = slug(cn); roster[classId].forEach(s => { const items = gen(0.2); pre[s.sid] = items; const sc = sums({ items }), as = assignIssue(sc, '', S.cfg.cut); rate('pre', s.sid, classId, 0, lid[classId], 'ครูตัวอย่าง', items); const ci = ops[ops.length - 1].o; ci.concern = as.reds.length ? as.reds[0] : 'none'; }); });
+  cls.forEach(([cn]) => { const classId = slug(cn); roster[classId].forEach(s => { const items = gen(0.2); pre[s.sid] = items; const sc = sums({ items }), as = assignIssue(sc, '', S.cfg.cut); rate('pre', s.sid, classId, 0, lid[s.sid], 'ครูตัวอย่าง', items); const ci = ops[ops.length - 1].o; ci.concern = as.reds.length ? as.reds[0] : 'none'; }); });
   await D.batch(ops);
   if (level >= 2) {
     await loadAll(); const rows = analyzeRound('pre').filter(r => r.reds.length), ops2 = [], cap = 6;
