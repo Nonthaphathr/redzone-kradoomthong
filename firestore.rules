@@ -1,0 +1,60 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+
+    // แอดมิน = บัญชี Google ที่อีเมลอยู่ในเอกสาร private/admins (ฟิลด์ emails เป็นอาเรย์)
+    // เอกสารนี้สร้างด้วยมือใน Firebase Console เท่านั้น ไม่มีใครอ่านหรือเขียนผ่านแอปได้
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in get(/databases/$(database)/documents/private/admins).data.emails;
+    }
+    // ครูผู้ใช้งาน: ล็อกอินแบบ Anonymous แล้วถือลิงก์ที่แอดมินออกให้ (links/{token})
+    function linkOk(fy, id) {
+      return signedIn() && exists(/databases/$(database)/documents/fy/$(fy)/links/$(id));
+    }
+
+    match /private/admins { allow read, write: if false; }
+    match /private/adminProbe { allow read: if isAdmin(); allow write: if false; }
+
+    // ตั้งค่าระบบ (ชื่อ โลโก้ เกณฑ์): ทุกคนที่เปิดลิงก์อ่านได้ แอดมินแก้ได้
+    match /settings/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // ลิงก์: ครูอ่านได้เฉพาะเมื่อรู้ token (get) ห้าม list
+    match /fy/{fy}/links/{id} {
+      allow get: if signedIn();
+      allow list, write: if isAdmin();
+    }
+
+    // ผลประเมินของครู: เขียน/อ่านได้เฉพาะรายการที่ผูกกับลิงก์ที่ยังมีอยู่
+    match /fy/{fy}/ratings/{id} {
+      allow read: if isAdmin() || (signedIn() && linkOk(fy, resource.data.linkId));
+      allow create, update: if isAdmin() || (
+        linkOk(fy, request.resource.data.linkId)
+        && request.resource.data.keys().hasOnly(['round', 'sid', 'classId', 'linkId', 'items', 'concern', 'by', 'at'])
+        && request.resource.data.round in ['pre', 'mid', 'post']
+        && id == request.resource.data.round + '_' + request.resource.data.sid);
+      allow delete: if isAdmin();
+    }
+
+    // บันทึกติดตามรายเดือน
+    match /fy/{fy}/logs/{id} {
+      allow read: if isAdmin() || (signedIn() && linkOk(fy, resource.data.linkId));
+      allow create, update: if isAdmin() || (
+        linkOk(fy, request.resource.data.linkId)
+        && request.resource.data.keys().hasOnly(['sid', 'month', 'issue', 'k', 'action', 'note', 'by', 'linkId', 'at'])
+        && id == request.resource.data.month + '_' + request.resource.data.sid);
+      allow delete: if isAdmin();
+    }
+
+    // ทะเบียนนักเรียน ห้อง กลุ่มที่ยืนยัน: แอดมินเท่านั้น
+    match /fy/{fy}/{coll}/{id} {
+      allow read, write: if isAdmin();
+    }
+  }
+}

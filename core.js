@@ -1,0 +1,224 @@
+'use strict';
+/* =====================================================================
+   ระบบวิเคราะห์และติดตาม Redzone โรงเรียนกระดุมทองวิทยา
+   core.js = ค่าตั้งต้น ชั้นข้อมูล (Firestore / โหมดสาธิต) การยืนยันตัวตน และสูตรวิเคราะห์
+   ===================================================================== */
+
+// วาง firebaseConfig ของโปรเจกต์ Firebase ตรงนี้ (ถ้าเป็น null ระบบจะรันโหมดสาธิตในเบราว์เซอร์)
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBJ3k1GqTCLXMVd2AAt_GeF3LfS_z1OlAE",
+  authDomain: "redzone-kradoomthong.firebaseapp.com",
+  projectId: "redzone-kradoomthong",
+  storageBucket: "redzone-kradoomthong.firebasestorage.app",
+  messagingSenderId: "920624098381",
+  appId: "1:920624098381:web:be68f16ab9e1ba57368004"
+};
+
+const LS = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } }, del: k => { try { localStorage.removeItem(k); } catch (e) { } } };
+const qs = new URLSearchParams(location.search);
+const DEMO = qs.has('demo') || !FIREBASE_CONFIG;
+const TOKEN = qs.get('t');           // มีค่า = โหมดผู้ใช้งาน (ครูประเมิน)
+const FY_URL = qs.get('fy');
+
+/* ---------- ประเด็น Red Zone และข้อคำถาม ---------- */
+const FREQ = [['0', 'แทบไม่เคย'], ['1', 'นาน ๆ ครั้ง'], ['2', 'บ่อยครั้ง'], ['3', 'เป็นประจำ']];
+const ISSUES = [
+  { k: 'a', name: 'จัดการตนเอง', color: '#0f766e', items: [
+      { id: 'a1', t: 'มาเรียนและส่งงานตรงเวลา ปฏิบัติตามระเบียบโรงเรียนได้เอง โดยไม่ต้องถูกตักเตือน', kpi: '1.1.1', ev: 'คะแนนความประพฤติ, การมาสาย' },
+      { id: 'a2', t: 'ตั้งเป้าหมายและวางแผนการเรียนของตน และทำตามแผนนั้นได้', kpi: '1.1.2, 1.1.3', ev: 'สมุดแผนการเรียน' },
+      { id: 'a3', t: 'ติดตามงานค้างและแก้ 0 ร มส. ของตนให้เสร็จทันกำหนด (ถ้าไม่มีงานค้างเลย ให้ 3)', kpi: '1.1.4', ev: 'รายงาน ร/0/มส.' }],
+    kpis: ['วินัยและการปฏิบัติตามระเบียบ (KPI 1.1.1)', 'แผนการเรียน: ทำแผนและทำตามแผน (KPI 1.1.2-1.1.3)', 'งานค้าง / 0 ร มส. (KPI 1.1.4)'] },
+  { k: 'b', name: 'ทักษะการคิด', color: '#2563eb', items: [
+      { id: 'b1', t: 'ตั้งคำถามหรือให้เหตุผลเมื่อรับข้อมูลหรือข่าวสาร ไม่เชื่อตามทันที', kpi: '1.2.1', ev: 'งานวิเคราะห์สื่อ' },
+      { id: 'b2', t: 'กล้าแสดงความคิดเห็นของตนในห้องเรียนหรืองานกลุ่ม', kpi: '1.2', ev: 'บันทึกในคาบ' },
+      { id: 'b3', t: 'ใช้ AI/อินเทอร์เน็ตช่วยคิด และอธิบายคำตอบด้วยภาษาของตนได้ ไม่ลอกหรือให้ AI ทำแทน', kpi: '1.2.1', ev: 'ชิ้นงาน' }],
+    kpis: ['ตั้งคำถาม/ให้เหตุผลต่อข่าวสารและสื่อ (KPI 1.2.1)', 'กล้าแสดงความคิดเห็น (KPI 1.2)', 'ชิ้นงานเป็นของตนเอง ไม่ลอก/ไม่ใช้ AI แทน (KPI 1.2.1)'] },
+  { k: 'c', name: 'จิตอาสา', color: '#db2777', items: [
+      { id: 'c1', t: 'เข้าร่วมกิจกรรมจิตอาสาหรือสาธารณะประโยชน์ด้วยความสมัครใจ', kpi: '1.3.1', ev: 'ชั่วโมงจิตอาสา' },
+      { id: 'c2', t: 'ทำเวรเขตพื้นที่และรักษาความสะอาดตามที่ได้รับมอบหมายอย่างสม่ำเสมอ', kpi: '1.3.2', ev: 'บันทึกเวร' },
+      { id: 'c3', t: 'ช่วยเหลือเพื่อน ครู หรือส่วนรวมด้วยตนเอง โดยไม่ต้องร้องขอ', kpi: '1.3', ev: 'ข้อสังเกตครู' }],
+    kpis: ['ชั่วโมงจิตอาสาสะสม (KPI 1.3.1)', 'ทำเวรเขตพื้นที่/5ส (KPI 1.3.2)', 'ช่วยเหลือผู้อื่นด้วยตนเอง (KPI 1.3)'] }
+];
+const IK = ISSUES.map(i => i.k);
+const ISS = Object.fromEntries(ISSUES.map(i => [i.k, i]));
+const ROUND_NAME = { pre: 'ประเมินก่อน (คัดกรอง)', mid: 'ตรวจกลางทาง', post: 'ประเมินหลังกิจกรรม', mon: 'บันทึกติดตามรายเดือน' };
+const ZN = { g: 'เขียว', y: 'เหลือง', r: 'แดง' }, ZR = { r: 0, y: 1, g: 2 };
+const MONTHS = ['2026-12', '2027-01', '2027-02', '2027-03', 'final'];
+const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const monthLabel = m => m === 'final' ? 'สรุปปลายทาง' : TH_M[+m.slice(5) - 1] + ' ' + (+m.slice(0, 4) + 543);
+
+const DEF = {
+  schoolName: 'โรงเรียนกระดุมทองวิทยา', appTitle: 'ระบบวิเคราะห์และติดตาม Redzone', fy: 2570, years: [2570],
+  cut: { red: 3, yellow: 6 },      // ผลรวม 0-9 ต่อประเด็น: แดง ≤ red, เหลือง ≤ yellow, นอกนั้นเขียว
+  w: 0.5,                          // น้ำหนักคะแนนครูในคะแนนรวมหลังกิจกรรม (ที่เหลือคือหลักฐาน KPI)
+  gain: 2,                         // คะแนนที่ต้องเพิ่มอย่างน้อยจึงนับว่าขยับ
+  tol: 0,                          // ยอมให้ระดับ KPI ต่ำกว่าระดับคะแนนครูได้กี่ระดับ จึงยังนับว่ายืนยัน
+  cap: 10,                         // จำนวนกลุ่มแดงสูงสุดต่อประเด็น (ใช้ตอนเลือกอัตโนมัติ)
+  owners: { a: 'ครูเดชา วงศ์เจริญ · ครูยุพา ทองคำ', b: 'ครูนนทพัทธ์ หิรัญเรือง', c: 'ครูอาจหาญ วิริยโกศล' },
+  logo: '', fav: '', touch: ''
+};
+
+/* ---------- ตัวช่วย ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = n => { const a = new Uint8Array(n || 12); crypto.getRandomValues(a); return Array.from(a, x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); };
+const slug = s => String(s).trim().replace(/\s+/g, '').replace(/[\/#?.\[\]*]/g, '-');
+let _tt; function toast(m) { const t = $('#toast'); if (!t) return; t.textContent = m; t.classList.add('on'); clearTimeout(_tt); _tt = setTimeout(() => t.classList.remove('on'), 2600); }
+const pct = (a, b) => b ? (100 * a / b).toFixed(1).replace(/\.0$/, '') : '0';
+const download = (name, text, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type || 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); };
+const csvCell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+const toCSV = rows => '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+
+/* ---------- ชั้นข้อมูล ---------- */
+function demoDB() {
+  const K = 'rz_demo_v1';
+  const load = () => { if (window._rzmem) return window._rzmem; try { return JSON.parse(LS.get(K) || '{}'); } catch (e) { return {}; } };
+  const save = m => { window._rzmem = m; LS.set(K, JSON.stringify(m)); };
+  const parent = p => p.slice(0, p.lastIndexOf('/'));
+  return {
+    async get(p) { const m = load(); return m[p] ? JSON.parse(JSON.stringify(m[p])) : null; },
+    async set(p, o) { const m = load(); m[p] = Object.assign(m[p] || {}, JSON.parse(JSON.stringify(o))); save(m); },
+    async put(p, o) { const m = load(); m[p] = JSON.parse(JSON.stringify(o)); save(m); },
+    async list(c, w) { const m = load(); return Object.keys(m).filter(k => parent(k) === c).map(k => Object.assign({ id: k.slice(c.length + 1) }, JSON.parse(JSON.stringify(m[k])))).filter(d => !w || d[w[0]] === w[1]); },
+    async del(p) { const m = load(); delete m[p]; save(m); },
+    async batch(ops) { const m = load(); ops.forEach(x => { if (x.op === 'del') delete m[x.p]; else m[x.p] = x.replace ? JSON.parse(JSON.stringify(x.o)) : Object.assign(m[x.p] || {}, JSON.parse(JSON.stringify(x.o))); }); save(m); }
+  };
+}
+function fsDB() {
+  const db = firebase.firestore();
+  return {
+    async get(p) { const s = await db.doc(p).get(); return s.exists ? s.data() : null; },
+    async set(p, o) { await db.doc(p).set(o, { merge: true }); },
+    async put(p, o) { await db.doc(p).set(o); },
+    async list(c, w) { let q = db.collection(c); if (w) q = q.where(w[0], '==', w[1]); const s = await q.get(); return s.docs.map(d => Object.assign({ id: d.id }, d.data())); },
+    async del(p) { await db.doc(p).delete(); },
+    async batch(ops) { for (let i = 0; i < ops.length; i += 400) { const b = db.batch(); ops.slice(i, i + 400).forEach(x => { const r = db.doc(x.p); if (x.op === 'del') b.delete(r); else b.set(r, x.o, x.replace ? {} : { merge: true }); }); await b.commit(); } }
+  };
+}
+let D = null;
+const A = { user: null, isAdmin: false, ready: false, err: '' };
+
+async function authInit() {
+  if (DEMO) {
+    D = demoDB(); A.isAdmin = LS.get('rz_demo_admin') === '1' || qs.has('admin'); A.ready = true; return;
+  }
+  if (typeof firebase === 'undefined') { A.err = 'โหลด Firebase SDK ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ต'; A.ready = true; return; }
+  firebase.initializeApp(FIREBASE_CONFIG);
+  D = fsDB();
+  await new Promise(res => {
+    firebase.auth().onAuthStateChanged(async u => {
+      A.user = u; A.isAdmin = false;
+      if (u && !u.isAnonymous) { try { await D.get('private/adminProbe'); A.isAdmin = true; } catch (e) { A.isAdmin = false; } }
+      if (!u && TOKEN) { try { await firebase.auth().signInAnonymously(); return; } catch (e) { A.err = 'เปิดการเข้าสู่ระบบแบบไม่ระบุตัวตน (Anonymous) ใน Firebase ก่อน'; } }
+      A.ready = true; res(); if (typeof render === 'function' && window._rendered) render();
+    });
+  });
+}
+async function adminLogin() {
+  if (DEMO) { LS.set('rz_demo_admin', '1'); A.isAdmin = true; await boot(); return; }
+  try {
+    const r = await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()); A.user = r.user; A.isAdmin = false;
+    try { await D.get('private/adminProbe'); A.isAdmin = true; } catch (e) { toast('บัญชีนี้ยังไม่ได้รับสิทธิ์แอดมิน'); }
+    await load(); render();
+  } catch (e) { toast('เข้าสู่ระบบไม่สำเร็จ: ' + (e.code || e.message)); }
+}
+async function adminLogout() {
+  if (DEMO) { LS.del('rz_demo_admin'); A.isAdmin = false; render(); return; }
+  await firebase.auth().signOut(); location.href = location.pathname;
+}
+
+/* ---------- สถานะข้อมูล ---------- */
+const S = { cfg: Object.assign({}, DEF), fy: DEF.fy, students: [], classes: [], links: [], ratings: {}, cohort: {}, logs: {}, tab: 'home', sub: '', asUser: false, loaded: false };
+const P = c => 'fy/' + S.fy + '/' + c;
+
+async function loadSettings() {
+  const s = await D.get('settings/main');
+  S.cfg = Object.assign({}, DEF, s || {}, { cut: Object.assign({}, DEF.cut, (s || {}).cut), owners: Object.assign({}, DEF.owners, (s || {}).owners) });
+  const fy = +FY_URL || +LS.get('rz_fy') || S.cfg.fy;
+  S.fy = fy;
+  if (!S.cfg.years.includes(fy)) S.cfg.years = [...S.cfg.years, fy].sort();
+}
+async function loadAll() {
+  const [st, cl, li, ra, co, lo] = await Promise.all(['students', 'classes', 'links', 'ratings', 'cohort', 'logs'].map(c => D.list(P(c))));
+  S.students = st.sort((a, b) => a.classId.localeCompare(b.classId) || (a.no - b.no));
+  S.classes = cl.sort((a, b) => a.name.localeCompare(b.name, 'th', { numeric: true }));
+  S.links = li.sort((a, b) => (b.at || 0) - (a.at || 0));
+  S.ratings = Object.fromEntries(ra.map(r => [r.id, r]));
+  S.cohort = Object.fromEntries(co.map(r => [r.id, r]));
+  S.logs = Object.fromEntries(lo.map(r => [r.id, r]));
+  S.loaded = true;
+}
+
+/* ---------- สูตรวิเคราะห์ ---------- */
+function sums(r) {
+  if (!r || !r.items) return null; const o = {};
+  for (const I of ISSUES) { const v = I.items.map(it => r.items[it.id]); if (v.some(x => x == null)) return null; o[I.k] = v.reduce((a, b) => a + b, 0); }
+  return o;
+}
+const zoneOf = (sum, cut) => sum <= cut.red ? 'r' : sum <= cut.yellow ? 'y' : 'g';
+function assignIssue(sc, concern, cut) {
+  const reds = IK.filter(k => zoneOf(sc[k], cut) === 'r');
+  if (!reds.length) return { reds, issue: null, why: '' };
+  if (reds.length === 1) return { reds, issue: reds[0], why: 'แดงประเด็นเดียว' };
+  if (concern && reds.includes(concern)) return { reds, issue: concern, why: 'ตามที่ครูห่วงที่สุด' };
+  const m = Math.min(...reds.map(k => sc[k]));
+  return { reds, issue: reds.find(k => sc[k] === m), why: 'คะแนนต่ำสุด' };
+}
+function analyzeRound(round) {
+  const cut = S.cfg.cut;
+  return S.students.map(st => {
+    const r = S.ratings[round + '_' + st.id], sc = sums(r);
+    const z = sc ? Object.fromEntries(IK.map(k => [k, zoneOf(sc[k], cut)])) : null;
+    const as = sc ? assignIssue(sc, r.concern, cut) : null;
+    return { st, r, sc, z, reds: as ? as.reds : [], issue: as ? as.issue : null, why: as ? as.why : '', concern: r ? r.concern : '' };
+  });
+}
+function kpiOf(sid) {   // หลักฐาน KPI ล่าสุดของนักเรียน: เดือน 'final' ก่อน ไม่มีก็ใช้เดือนล่าสุดที่บันทึก
+  const mine = Object.values(S.logs).filter(l => l.sid === sid && l.k && l.k.every(x => x != null));
+  if (!mine.length) return null;
+  const f = mine.find(l => l.month === 'final'); const l = f || mine.sort((a, b) => a.month.localeCompare(b.month)).pop();
+  return { sum9: l.k.reduce((a, b) => a + b, 0), avg: l.k.reduce((a, b) => a + b, 0) / 3, month: l.month };
+}
+function judge() {
+  const cfg = S.cfg, cut = cfg.cut;
+  return Object.values(S.cohort).map(c => {
+    const st = S.students.find(s => s.id === c.sid || s.id === c.id) || { id: c.id, name: c.name, classId: c.classId, no: c.no };
+    const k = c.issue, pre = c.pre ? c.pre[k] : null;
+    const post = sums(S.ratings['post_' + st.id]); const po = post ? post[k] : null;
+    const kp = kpiOf(st.id);
+    const zPre = pre == null ? null : zoneOf(pre, cut), zPost = po == null ? null : zoneOf(po, cut);
+    const zK = kp ? zoneOf(kp.sum9, cut) : null;
+    const moved = zPre && zPost ? ZR[zPost] > ZR[zPre] && po - pre >= cfg.gain : null;
+    const declined = zPre && zPost ? ZR[zPost] < ZR[zPre] : null;
+    const confirmed = moved && zK ? ZR[zK] >= ZR[zPost] - cfg.tol : null;
+    const merged = po != null && kp ? cfg.w * po + (1 - cfg.w) * kp.sum9 : null;
+    const zF = merged == null ? zPost : zoneOf(Math.round(merged * 10) / 10, cut);
+    let status = 'wait';
+    if (po != null) status = moved ? (kp ? (confirmed ? 'ok' : 'review') : 'nokpi') : (declined ? 'down' : 'same');
+    return { c, st, k, pre, po, kp, zPre, zPost, zK, moved, declined, confirmed, merged, zF, status, gain: po != null && pre != null ? po - pre : null };
+  });
+}
+const STATUS = { ok: ['ขยับและยืนยันแล้ว', 'g'], review: ['ขยับ แต่ KPI ไม่ยืนยัน (ทบทวน)', 'y'], nokpi: ['ขยับ รอหลักฐาน KPI', 'b'], same: ['ยังไม่ขยับ', 'r'], down: ['ลดลง', 'r'], wait: ['รอประเมินหลัง', 'n'] };
+
+/* ---------- แบรนด์ (โลโก้/ไอคอน) ---------- */
+function applyBrand() {
+  const c = S.cfg;
+  document.title = c.appTitle + ' · ' + c.schoolName;
+  const set = (sel, href) => { document.querySelectorAll(sel).forEach(l => l.setAttribute('href', href)); };
+  if (c.fav) { set('link[rel=icon]', c.fav); }
+  if (c.touch || c.logo) set('link[rel=apple-touch-icon]', c.touch || c.logo);
+}
+const logoSrc = () => S.cfg.logo || 'logo.png';
+function imgToDataURL(file, max) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader(); fr.onerror = rej;
+    fr.onload = () => { const im = new Image(); im.onerror = rej; im.onload = () => {
+      const r = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * r); c.height = Math.round(im.height * r); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/png')); };
+      im.src = fr.result; };
+    fr.readAsDataURL(file);
+  });
+}
+function resizeDataURL(src, size) {
+  return new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'); const r = Math.min(size / im.width, size / im.height); x.drawImage(im, (size - im.width * r) / 2, (size - im.height * r) / 2, im.width * r, im.height * r); res(c.toDataURL('image/png')); }; im.src = src; });
+}
