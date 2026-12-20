@@ -53,7 +53,6 @@ const chipZ = z => z ? `<span class="chip ${z}">${ZN[z]}</span>` : '<span class=
 const zbar = (g, y, r) => { const t = g + y + r || 1; const seg = (n, c) => n ? `<i class="${c}" style="width:${100 * n / t}%">${n}</i>` : ''; return `<div class="zb">${seg(g, 'zg')}${seg(y, 'zy')}${seg(r, 'zr')}</div>`; };
 const className = id => (S.classes.find(c => c.id === id) || {}).name || id;
 const linkURL = l => location.origin + location.pathname.replace(/index\.html$/, '') + '?t=' + l.id + '&fy=' + S.fy + (DEMO ? '&demo=1' : '');
-const kpiZ = avg => avg == null ? '' : avg < 1 ? 'r' : avg < 2 ? 'y' : 'g';
 const ownerOf = k => S.cfg.owners[k] || '';
 
 function loginHTML() {
@@ -294,13 +293,19 @@ function s2HTML() {
   const head = `<div class="row"><h2 class="grow">ขั้นติดตามเรดโซน</h2><button class="ghost sm" onclick="reload()">🔄 โหลดใหม่</button></div><p class="mute small">ครูผู้รับผิดชอบ KPI จัดกิจกรรม · ครูประจำชั้นสังเกตการร่วมกิจกรรมและบันทึก KPI รายเดือนจากตัวเลขในเอกสาร · ตรวจกลางทางต้น ก.พ.</p>` + subNav('s2', [['track', 'ติดตามรายเดือน'], ['mid', 'ตรวจกลางทาง']]);
   if (!coh.length) return head + '<div class="card hint warn">ยังไม่มีกลุ่ม Red Zone ที่ยืนยัน <button class="sm" onclick="S.subs.s1=\'cohort\';setTab(\'s1\')">ไปเลือกกลุ่มในขั้นที่ 1</button></div>';
   if (sub === 'mid') return head + linkForm('mid') + linksList(['mid']) + midHTML();
-  return head + linkForm('mon') + linksList(['mon']) + ISSUES.map(I => {
+  return head + linkForm('mon') + linksList(['mon']) + kpiGroupHTML() + ISSUES.map(I => {
     const cs = coh.filter(c => c.issue === I.k).sort((a, b) => a.classId.localeCompare(b.classId) || a.no - b.no);
     return `<div class="card issue" style="--ic:${I.color}"><h3>${I.name} · ${cs.length} คน</h3><div class="small mute">ผู้ดูแล: ${esc(ownerOf(I.k))}</div>
      <div class="tw"><table><tr><th>นักเรียน</th><th class="c">ก่อน</th>${MONTHS.map(m => `<th class="c">${monthLabel(m)}</th>`).join('')}<th class="c">ร่วมกิจกรรม</th><th class="hide-s">สิ่งที่ทำล่าสุด</th></tr>
      ${cs.map(c => { const ls = Object.values(S.logs).filter(l => l.sid === c.sid).sort((a, b) => b.at - a.at); return `<tr><td>${esc(c.name)}<div class="small mute">${esc(className(c.classId))}/${c.no}</div></td><td class="c">${c.pre[c.issue]} ${chipZ(c.zPre)}</td>
-      ${MONTHS.map(m => { const l = S.logs[m + '_' + c.sid]; if (!l) return '<td class="c mute">-</td>'; const a = l.k.reduce((x, y) => x + y, 0) / l.k.length; return `<td class="c"><span class="chip ${kpiZ(a)}" title="${esc(l.action || '')}">${a.toFixed(1)}</span></td>`; }).join('')}<td class="c small">${partText(c.sid)}</td><td class="hide-s small">${esc(ls[0] ? ls[0].action : '')}</td></tr>`; }).join('')}</table></div></div>`;
-  }).join('') + '<p class="small mute">ตัวเลขในช่องเดือนคือค่าเฉลี่ยระดับ KPI ของประเด็นนั้น (0-3) ที่ระบบแปลงจากตัวเลขในเอกสาร · “ร่วมกิจกรรม” นับจากแบบสังเกต (ครั้งที่มา/ครั้งที่สังเกต · ชั่วโมงจิตอาสา): <span class="chip r">&lt;1</span> <span class="chip y">1-1.9</span> <span class="chip g">≥2</span></p>';
+      ${MONTHS.map(m => { const l = S.logs[m + '_' + c.sid]; if (!l) return '<td class="c mute">-</td>'; const p = l.k.filter(x => x === 1).length, ok = l.k.length && 100 * p / l.k.length >= (S.cfg.need == null ? 50 : S.cfg.need); return `<td class="c"><span class="chip ${ok ? 'g' : 'r'}" title="${esc(l.action || '')}">${p}/${l.k.length}</span></td>`; }).join('')}<td class="c small">${partText(c.sid)}</td><td class="hide-s small">${esc(ls[0] ? ls[0].action : '')}</td></tr>`; }).join('')}</table></div></div>`;
+  }).join('') + '<p class="small mute">ตัวเลขในช่องเดือน = จำนวน KPI ที่ผ่าน/ทั้งหมดของประเด็นนั้น ตัดสินจากคะแนนในเครื่องมือเดิมของ DE <span class="chip g">ผ่านตามเกณฑ์</span> <span class="chip r">ยังไม่ผ่าน</span> (เกณฑ์ผ่านรายคน: ผ่านอย่างน้อย ${S.cfg.need == null ? 50 : S.cfg.need}% ของ KPI ในประเด็น) · “ร่วมกิจกรรม” นับจากแบบสังเกต</p>';
+}
+function kpiGroupHTML() {
+  const G = kpiGroup();
+  return `<div class="card"><h3>ผล KPI ของกลุ่ม Red Zone (ร้อยละที่ผ่าน · หลักฐานล่าสุดของแต่ละคน)</h3><div class="tw"><table><tr><th>ประเด็น</th><th>KPI</th><th class="c">มีหลักฐาน</th><th class="c">ผ่าน</th><th class="c">ร้อยละที่ผ่าน</th></tr>
+   ${G.map(g => g.rows.map((r, i) => `<tr>${i ? '' : `<td rowspan="${g.rows.length}" style="border-left:4px solid ${g.I.color}"><b>${esc(g.I.name)}</b><div class="small mute">${g.n} คน · ผ่านเกณฑ์รายคน ${g.ok} คน</div></td>`}<td>KPI ${r.q.code} ${esc(r.q.t)}</td><td class="c">${r.m}/${g.n}</td><td class="c">${r.p}</td><td class="c"><b>${r.m ? pct(r.p, g.n) + '%' : '-'}</b></td></tr>`).join('')).join('')}</table></div>
+   <p class="small mute">ร้อยละคิดจากจำนวนนักเรียนในกลุ่มทั้งหมดของประเด็นนั้น (คนที่ยังไม่มีหลักฐานนับเป็นยังไม่ผ่าน) ใช้รายงานตามคำบรรยาย KPI ใน DE ได้โดยตรง</p></div>`;
 }
 function partText(sid) { const os = S.obs.filter(o => (o.marks || {})[sid]); if (!os.length) return '<span class="mute">-</span>'; const inn = os.filter(o => o.marks[sid].a).length, cx = obsCtx(S.obs, sid, 'final'); return `${inn}/${os.length} ครั้ง${cx.volH ? '<br>' + cx.volH + ' ชม.' : ''}`; }
 function midHTML() {
@@ -328,20 +333,20 @@ function resultHTML() {
   const others = S.students.filter(s => !S.cohort[s.id]).map(s => { const a = sums(S.ratings['pre_' + s.id]), b = sums(S.ratings['post_' + s.id]); return a && b ? IK.reduce((x, k) => x + (b[k] - a[k]), 0) / 3 : null; }).filter(x => x != null);
   const mine = J.filter(j => j.gain != null).map(j => j.gain);
   const avg = a => a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(2) : '-';
-  const text = ['สรุปผลนักเรียนกลุ่ม Red Zone ปีงบประมาณ ' + S.fy, ...sm.map(s => `${s.I.name}: กลุ่มเป้าหมาย ${s.n} คน ประเมินหลัง ${s.m} คน หลังกิจกรรมเขียว ${s.g} เหลือง ${s.y} แดง ${s.r} | ขยับขึ้นและยืนยันด้วย KPI ${s.ok} คน (${pct(s.ok, s.n)}%) รอทบทวน ${s.review} ยังไม่ขยับ ${s.same} ลดลง ${s.down}`), `รวม: กลุ่มเป้าหมาย ${tot('n')} คน ขยับขึ้นและยืนยันแล้ว ${tot('ok')} คน (${pct(tot('ok'), tot('n'))}%) ขยับขึ้น (ตามคะแนนครู) ${tot('moved')} คน (${pct(tot('moved'), tot('n'))}%)`].join('\n');
+  const text = ['สรุปผลนักเรียนกลุ่ม Red Zone ปีงบประมาณ ' + S.fy, ...sm.map(s => `${s.I.name}: กลุ่มเป้าหมาย ${s.n} คน ประเมินหลัง ${s.m} คน หลังกิจกรรมเขียว ${s.g} เหลือง ${s.y} แดง ${s.r} | ขยับขึ้นและยืนยันด้วย KPI ${s.ok} คน (${pct(s.ok, s.n)}%) รอทบทวน ${s.review} ยังไม่ขยับ ${s.same} ลดลง ${s.down}`), `รวม: กลุ่มเป้าหมาย ${tot('n')} คน ขยับขึ้นและยืนยันแล้ว ${tot('ok')} คน (${pct(tot('ok'), tot('n'))}%) ขยับขึ้น (ตามคะแนนครู) ${tot('moved')} คน (${pct(tot('moved'), tot('n'))}%)`, 'ผล KPI (ร้อยละนักเรียน Red Zone ที่ผ่าน):', ...kpiGroup().flatMap(g => g.rows.map(r => `KPI ${r.q.code} ${r.q.t}: ผ่าน ${r.p}/${g.n} คน (${pct(r.p, g.n)}%)`))].join('\n');
   window._sumText = text;
   return `<div class="kpis"><div class="kpi"><b>${tot('n')}</b><span>กลุ่ม Red Zone</span></div><div class="kpi"><b>${tot('ok')}</b><span>ขยับและยืนยันแล้ว (${pct(tot('ok'), tot('n'))}%)</span></div><div class="kpi"><b>${tot('moved')}</b><span>ขยับตามคะแนนครู (${pct(tot('moved'), tot('n'))}%)</span></div><div class="kpi"><b>${tot('review') + tot('nokpi')}</b><span>รอทบทวน/รอหลักฐาน KPI</span></div></div>
-  <div class="grid g3">${sm.map(s => `<div class="card issue" style="--ic:${s.I.color}"><h3>${s.I.name}</h3><div class="small">กลุ่มเป้าหมาย ${s.n} คน · ประเมินหลังแล้ว ${s.m}</div><div class="small mute" style="margin:6px 0 2px">ระดับหลังกิจกรรม (คะแนนรวมครู+KPI)</div>${zbar(s.g, s.y, s.r)}
-   <div class="small" style="margin-top:8px"><span class="chip g">ขยับและยืนยัน ${s.ok}</span> <span class="chip y">ทบทวน ${s.review}</span> <span class="chip b">รอ KPI ${s.nokpi}</span> <span class="chip r">ไม่ขยับ ${s.same + s.down}</span></div><b class="kt" style="font-size:22px;color:${s.I.color}">${pct(s.ok, s.n)}%</b> <span class="small mute">ของกลุ่มเป้าหมายขยับและยืนยันแล้ว</span></div>`).join('')}</div>
+  <div class="grid g3">${sm.map(s => `<div class="card issue" style="--ic:${s.I.color}"><h3>${s.I.name}</h3><div class="small">กลุ่มเป้าหมาย ${s.n} คน · ประเมินหลังแล้ว ${s.m}</div><div class="small mute" style="margin:6px 0 2px">โซนหลังกิจกรรม (คะแนนครูประจำชั้น)</div>${zbar(s.g, s.y, s.r)}
+   <div class="small" style="margin-top:8px"><span class="chip g">ขยับและยืนยัน ${s.ok}</span> <span class="chip y">ทบทวน ${s.review}</span> <span class="chip b">รอ KPI ${s.nokpi}</span> <span class="chip r">ไม่ขยับ ${s.same + s.down}</span></div><b class="kt" style="font-size:22px;color:${s.I.color}">${pct(s.ok, s.n)}%</b> <span class="small mute">ของกลุ่มเป้าหมายขยับและยืนยันแล้ว</span></div>`).join('')}</div>${kpiGroupHTML()}
   <div class="card"><h3>เปรียบเทียบการเปลี่ยนแปลงเฉลี่ย (คะแนนครู เพิ่ม/ลดต่อประเด็น)</h3><div class="row"><span class="chip r">กลุ่ม Red Zone ${avg(mine)} คะแนน (n=${mine.length})</span><span class="chip n">นักเรียนกลุ่มอื่น ${avg(others)} คะแนน (n=${others.length})</span></div><p class="small mute">กลุ่มที่เริ่มจากคะแนนต่ำมักเพิ่มขึ้นเองบางส่วนตอนวัดซ้ำ (ถดถอยสู่ค่าเฉลี่ย) จึงควรอ่านตัวเลขนี้คู่กับกลุ่มเปรียบเทียบและเรื่องเล่ารายกรณี</p></div>
-  <div class="card"><h3>ผลรายคน</h3><div class="tw"><table><tr><th>นักเรียน</th><th>ประเด็น</th><th class="c">ก่อน</th><th class="c">หลัง</th><th class="c">+/-</th><th class="c">KPI (0-9)</th><th class="c">รวม</th><th>สถานะ</th></tr>
-  ${J.map(j => `<tr><td>${esc(j.c.name)}<div class="small mute">${esc(className(j.c.classId))}/${j.c.no}</div></td><td>${ISS[j.k].name}</td><td class="c">${j.pre} ${chipZ(j.zPre)}</td><td class="c">${j.po == null ? '-' : j.po + ' ' + (chipZ(j.zPost))}</td><td class="c">${j.gain == null ? '-' : (j.gain > 0 ? '+' : '') + j.gain}</td><td class="c">${j.kp ? j.kp.sum9 + ' ' + chipZ(j.zK) : '-'}</td><td class="c">${j.merged == null ? '-' : j.merged.toFixed(1) + ' ' + chipZ(j.zF)}</td><td><span class="chip ${STATUS[j.status][1]}">${STATUS[j.status][0]}</span></td></tr>`).join('')}</table></div>
-  <p class="small mute">เกณฑ์: ขยับ = ข้ามโซนขึ้นและคะแนนเพิ่มอย่างน้อย ${cfg.gain} · ยืนยัน = ระดับ KPI ไม่ต่ำกว่าระดับคะแนนครู${cfg.tol ? ' เกิน ' + cfg.tol + ' ระดับ' : ''} · คะแนนรวม = ครู ${Math.round(cfg.w * 100)}% + KPI ${Math.round((1 - cfg.w) * 100)}% (ปรับได้ใน ตั้งค่า → เกณฑ์และผู้รับผิดชอบ)</p></div>
+  <div class="card"><h3>ผลรายคน</h3><div class="tw"><table><tr><th>นักเรียน</th><th>ประเด็น</th><th class="c">ก่อน</th><th class="c">หลัง</th><th class="c">+/-</th><th class="c">KPI ของประเด็น</th><th>สถานะ</th></tr>
+  ${J.map(j => `<tr><td>${esc(j.c.name)}<div class="small mute">${esc(className(j.c.classId))}/${j.c.no}</div></td><td>${ISS[j.k].name}</td><td class="c">${j.pre} ${chipZ(j.zPre)}</td><td class="c">${j.po == null ? '-' : j.po + ' ' + (chipZ(j.zPost))}</td><td class="c">${j.gain == null ? '-' : (j.gain > 0 ? '+' : '') + j.gain}</td><td class="c">${kpiCell(j.kp)}</td><td><span class="chip ${STATUS[j.status][1]}">${STATUS[j.status][0]}</span></td></tr>`).join('')}</table></div>
+  <p class="small mute">เกณฑ์: ขยับ = ข้ามโซนขึ้นและคะแนนเพิ่มอย่างน้อย ${cfg.gain} · ยืนยัน = ผ่าน KPI ของประเด็นตนเองอย่างน้อย ${cfg.need == null ? 50 : cfg.need}% (ตัดสินผ่าน/ไม่ผ่านจากเครื่องมือเดิมใน DE ปรับได้ใน ตั้งค่า)</p></div>
   <div class="card"><h3>ข้อความสรุปสำหรับนำเสนอ (DE ปลายน้ำ)</h3><pre style="white-space:pre-wrap;font-family:inherit;margin:0" class="small">${esc(text)}</pre><div class="row noprint" style="margin-top:8px"><button class="sm" onclick="navigator.clipboard&&navigator.clipboard.writeText(window._sumText).then(()=>toast('คัดลอกแล้ว'))">คัดลอก</button><button class="sm ghost" onclick="exportResultCSV()">⬇ ส่งออกผลรายคน (CSV)</button><button class="sm ghost" onclick="print()">🖨 พิมพ์</button></div></div>`;
 }
 function exportResultCSV() {
-  const rows = [['ห้อง', 'เลขที่', 'ชื่อ', 'ประเด็น', 'คะแนนก่อน', 'สีก่อน', 'คะแนนหลัง', 'สีหลัง', 'เปลี่ยน', 'KPI(0-9)', 'สี KPI', 'คะแนนรวม', 'สีสุดท้าย', 'สถานะ']];
-  judge().forEach(j => rows.push([className(j.c.classId), j.c.no, j.c.name, ISS[j.k].name, j.pre, ZN[j.zPre] || '', j.po == null ? '' : j.po, ZN[j.zPost] || '', j.gain == null ? '' : j.gain, j.kp ? j.kp.sum9 : '', ZN[j.zK] || '', j.merged == null ? '' : j.merged.toFixed(1), ZN[j.zF] || '', STATUS[j.status][0]]));
+  const rows = [['ห้อง', 'เลขที่', 'ชื่อ', 'ประเด็น', 'คะแนนก่อน', 'สีก่อน', 'คะแนนหลัง', 'สีหลัง', 'เปลี่ยน', 'KPI ที่ผ่าน', 'KPI ทั้งหมด', 'ผ่านเกณฑ์ KPI', 'สถานะ']];
+  judge().forEach(j => rows.push([className(j.c.classId), j.c.no, j.c.name, ISS[j.k].name, j.pre, ZN[j.zPre] || '', j.po == null ? '' : j.po, ZN[j.zPost] || '', j.gain == null ? '' : j.gain, j.kp ? j.kp.p : '', j.kp ? j.kp.n : '', j.kp ? (j.kp.ok ? 'ผ่าน' : 'ไม่ผ่าน') : '', STATUS[j.status][0]]));
   download('redzone-result-' + S.fy + '.csv', toCSV(rows), 'text/csv;charset=utf-8');
 }
 
@@ -382,16 +387,16 @@ function paramsHTML() {
   <div class="card"><h3>เกณฑ์และการตัดสิน</h3><div class="grid g4">
    <div><label>แดง ถึงคะแนน (0-9)</label><input id="p-red" type="number" value="${c.cut.red}"></div><div><label>เหลือง ถึงคะแนน</label><input id="p-yel" type="number" value="${c.cut.yellow}"></div>
    <div><label>เพดานกลุ่มแดงต่อประเด็น</label><input id="p-cap" type="number" value="${c.cap}"></div><div><label>คะแนนที่ต้องเพิ่มจึงนับว่าขยับ</label><input id="p-gain" type="number" value="${c.gain}"></div>
-   <div><label>น้ำหนักคะแนนครู (%)</label><input id="p-w" type="number" min="0" max="100" value="${Math.round(c.w * 100)}"></div><div><label>ยอมให้ KPI ต่ำกว่าครูได้ (ระดับ)</label><input id="p-tol" type="number" min="0" max="2" value="${c.tol}"></div></div></div>
+   <div><label>ต้องผ่าน KPI ของประเด็นอย่างน้อย (%)</label><input id="p-need" type="number" min="1" max="100" value="${c.need == null ? 50 : c.need}"></div></div></div>
   <div class="card"><h3>ผู้รับผิดชอบประเด็น</h3><div class="grid g3">${ISSUES.map(I => `<div><label>${I.name}</label><input id="p-own-${I.k}" value="${esc(ownerOf(I.k))}"></div>`).join('')}</div><div style="margin-top:12px"><button class="pri" onclick="saveParams()">บันทึกการตั้งค่า</button></div></div>`;
 }
 async function addFY() { const y = +$('#newfy').value; if (!(y > 2500 && y < 2700)) { toast('กรอกปี พ.ศ. ให้ถูกต้อง'); return; } if (!S.cfg.years.includes(y)) S.cfg.years = [...S.cfg.years, y].sort(); await D.set('settings/main', { years: S.cfg.years }); await setFY(y); toast('เพิ่มปีงบประมาณ ' + y + ' แล้ว'); }
 async function saveParams() {
   const v = id => +$('#' + id).value, red = v('p-red'), yel = v('p-yel');
   if (!(red >= 0 && yel > red && yel <= 8)) { toast('เกณฑ์สีไม่ถูกต้อง'); return; }
-  Object.assign(S.cfg, { cut: { red, yellow: yel }, cap: v('p-cap') || 10, gain: v('p-gain'), w: Math.min(100, Math.max(0, v('p-w'))) / 100, tol: v('p-tol') });
+  Object.assign(S.cfg, { cut: { red, yellow: yel }, cap: v('p-cap') || 10, gain: v('p-gain'), need: Math.min(100, Math.max(1, v('p-need') || 50)) });
   IK.forEach(k => S.cfg.owners[k] = $('#p-own-' + k).value.trim());
-  await D.set('settings/main', { cut: S.cfg.cut, cap: S.cfg.cap, gain: S.cfg.gain, w: S.cfg.w, tol: S.cfg.tol, owners: S.cfg.owners, fy: S.fy }); S.sel = null; render(); toast('บันทึกการตั้งค่าแล้ว');
+  await D.set('settings/main', { cut: S.cfg.cut, cap: S.cfg.cap, gain: S.cfg.gain, need: S.cfg.need, owners: S.cfg.owners, fy: S.fy }); S.sel = null; render(); toast('บันทึกการตั้งค่าแล้ว');
 }
 
 function rosterHTML() {
@@ -472,20 +477,20 @@ function toolsHTML() {
   const row = (code, t, i) => { const f = (k, ph, w) => `<input style="max-width:${w || 90}px" value="${esc(t[k] == null ? '' : t[k])}" placeholder="${ph}" oninput="S.kt['${code}'][${i}].${k}=this.value">`;
     return `<div class="trow"><div class="grid g21c" style="gap:8px"><div><label>ชื่อเครื่องมือ (ตามไฟล์ DE)</label><input value="${esc(t.name)}" oninput="S.kt['${code}'][${i}].name=this.value"></div>
       <div><label>วิธีกรอก</label><select onchange="S.kt['${code}'][${i}].type=this.value;render()">${Object.entries(TOOL_TYPE).map(([k, l]) => `<option value="${k}" ${t.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
-      <div class="row" style="margin-top:6px">${t.type === 'level' ? `<span class="small">ระดับ (ชื่อ=ระดับ 0-3 คั่นด้วย ,)</span><input style="min-width:320px;flex:1" value="${esc(t.labels || '')}" oninput="S.kt['${code}'][${i}].labels=this.value">` : ''}
-      ${t.type === 'score' ? `<span class="small">คะแนนเต็ม</span>${f('max', 'ไม่ระบุ')}<span class="small">% ที่ถือว่าผ่าน</span>${f('pass', '70', 70)}` : ''}${t.type === 'hours' ? `<span class="small">ชั่วโมงเป้าหมาย</span>${f('pass', '10', 70)}` : ''}
+      <div class="row" style="margin-top:6px">${t.type === 'level' ? `<span class="small">ผลที่เลือกได้ (ชื่อ=ผ่าน หรือ ชื่อ=ไม่ผ่าน คั่นด้วย ,)</span><input style="min-width:320px;flex:1" value="${esc(t.labels || '')}" oninput="S.kt['${code}'][${i}].labels=this.value">` : ''}
+      ${t.type === 'score' ? `<span class="small">คะแนนเต็ม</span>${f('max', 'ไม่ระบุ')}<span class="small">% ที่ถือว่าผ่าน</span>${f('pass', '70', 70)}` : ''}${t.type === 'hours' ? `<span class="small">ผ่านเมื่อครบ (ชม.)</span>${f('pass', '10', 70)}` : ''}${t.type === 'ratio' ? `<span class="small">% ที่ถือว่าผ่าน</span>${f('pass', '80', 70)}` : ''}
       <span class="small">ผู้ใช้เครื่องมือ</span><input list="tch-dl" style="max-width:240px" value="${esc(t.owner || '')}" placeholder="ครูผู้รับผิดชอบ" oninput="S.kt['${code}'][${i}].owner=this.value">
       <span class="small">ช่วงเวลา</span>${f('when', 'เช่น ทุกเดือน', 150)}
       <label class="row small"><input type="checkbox" style="width:auto" ${t.main !== false ? 'checked' : ''} onchange="S.kt['${code}'][${i}].main=this.checked"> ตัวหลัก</label>
-      <button class="sm dng" onclick="S.kt['${code}'].splice(${i},1);render()">ลบ</button></div><div class="small mute">เกณฑ์แปลงระดับ: ${esc(toolRule(t))}</div></div>`; };
-  return `<div class="card"><h3>เครื่องมือวัด KPI</h3><p class="small">ใช้เครื่องมือเดิมตามคอลัมน์ “การวัดประเมินผล/เครื่องมือ” ในไฟล์ DE (สไลด์ 41–43) ครูประจำชั้นกรอกคะแนน/ตัวเลขจากเครื่องมือเหล่านี้ในลิงก์ติดตาม ระบบแปลงเป็นระดับ 0–3 · ถ้า KPI มีหลายเครื่องมือ ระบบเฉลี่ยเฉพาะ “ตัวหลัก” ที่กรอก (ถ้าไม่มีตัวหลักจึงใช้ตัวเสริม)</p>
+      <button class="sm dng" onclick="S.kt['${code}'].splice(${i},1);render()">ลบ</button></div><div class="small mute">เกณฑ์: ${esc(toolRule(t))}</div></div>`; };
+  return `<div class="card"><h3>เครื่องมือวัด KPI</h3><p class="small">ใช้เครื่องมือเดิมตามคอลัมน์ “การวัดประเมินผล/เครื่องมือ” ในไฟล์ DE (สไลด์ 41–43) ครูประจำชั้นกรอกคะแนน/ตัวเลขจากเครื่องมือเหล่านี้ในลิงก์ติดตาม ระบบตัดสินผ่าน/ไม่ผ่านรายคนตามเกณฑ์ของเครื่องมือ · ถ้า KPI มีหลายเครื่องมือ ต้องผ่านทุก “ตัวหลัก” ที่กรอก (ถ้าไม่มีตัวหลักจึงใช้ตัวเสริม) · ผลกลุ่มรายงานเป็นร้อยละที่ผ่าน</p>
     <div class="hint warn small">จากไฟล์ DE: KPI 1.1.4 ยังไม่มีเครื่องมือ (ระบบใส่ “รายงาน 0 ร มส. จากงานทะเบียน/วัดผล” ไว้ให้) · กิจกรรมโฮมรูม สมุดแผน คาบแนะแนว และการสอนเชิงวิพากษ์ใน 8 กลุ่มสาระยังไม่มีผู้รับผิดชอบ กรอกชื่อในช่อง “ผู้ใช้เครื่องมือ”</div>
     <datalist id="tch-dl">${tl.map(t => `<option value="${esc(t.name)}">`).join('')}</datalist></div>
    ${ISSUES.map(I => `<div class="card issue" style="--ic:${I.color}"><h3>${esc(I.name)}</h3>${I.kpis.map(q => `<div class="ktk"><b>KPI ${q.code}</b> ${esc(q.t)}${kt[q.code].map((t, i) => row(q.code, t, i)).join('')}<button class="sm" onclick="S.kt['${q.code}'].push({name:'',type:'score',max:'',pass:70,main:true,owner:'',when:''});render()">+ เพิ่มเครื่องมือ</button></div>`).join('')}</div>`).join('')}
    <div class="card row stickbar"><button class="pri" onclick="saveTools()">บันทึกเครื่องมือ KPI</button><button class="ghost" onclick="S.kt=null;render()">ยกเลิกการแก้ไข</button><button class="ghost" onclick="resetTools()">คืนค่าตามไฟล์ DE</button></div>`;
 }
 async function saveTools() {
-  const out = {}; Object.entries(S.kt).forEach(([code, ts]) => { out['k' + code.replace(/\./g, '')] = ts.filter(t => String(t.name || '').trim()).map(t => ({ name: t.name.trim(), type: t.type, labels: t.labels || '', max: t.max === '' || t.max == null ? '' : +t.max, pass: +t.pass || (t.type === 'hours' ? 10 : 70), main: t.main !== false, owner: (t.owner || '').trim(), when: (t.when || '').trim() })); });
+  const out = {}; Object.entries(S.kt).forEach(([code, ts]) => { out['k' + code.replace(/\./g, '')] = ts.filter(t => String(t.name || '').trim()).map(t => ({ name: t.name.trim(), type: t.type, labels: t.labels || '', max: t.max === '' || t.max == null ? '' : +t.max, pass: +t.pass || defPass(t), main: t.main !== false, owner: (t.owner || '').trim(), when: (t.when || '').trim() })); });
   if (Object.values(out).some(ts => !ts.length)) { toast('ทุก KPI ต้องมีเครื่องมืออย่างน้อย 1 รายการ'); return; }
   await D.put('settings/main', Object.assign({}, await D.get('settings/main') || {}, { kpiTools: out })); S.cfg.kpiTools = out; S.kt = null; render(); toast('บันทึกเครื่องมือ KPI แล้ว');
 }
@@ -554,7 +559,7 @@ function demoV(k, mi, rnd) {   // ค่าดิบตัวอย่างจ�
   if (k === 'a') { v.k111 = { t0: { l: c3(r(2) + mi) } }; v.k112 = { t0: { l: Math.min(2, r(2) + mi) } }; v.k113 = { t0: { g: Math.min(20, 6 + r(6) + mi * 4), m: 20 } }; v.k114 = { t0: { n: Math.max(0, 3 - mi - r(2)) } }; }
   if (k === 'b') v.k121 = { t0: { g: Math.min(20, 5 + r(6) + mi * 4), m: 20 }, t1: { g: Math.min(10, 4 + r(4) + mi), m: 10 } };
   if (k === 'c') { v.k131 = { t0: { x: r(3) + mi * 2 } }; v.k132 = { t0: { d: 4, k: Math.min(4, 1 + r(2) + mi) } }; }
-  return { k: kpiLevels(k, v, { volH: 0 }), v };
+  return { k: kpiPasses(k, v, { volH: 0 }), v };
 }
 async function seedDemo(level) {
   let seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;

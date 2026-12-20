@@ -48,49 +48,52 @@ const ISSUES = [
 ];
 const IK = ISSUES.map(i => i.k);
 const ISS = Object.fromEntries(ISSUES.map(i => [i.k, i]));
-/* ---------- เครื่องมือวัด KPI: ใช้เครื่องมือเดิมในไฟล์ DE (สไลด์ 41-43) ระบบรับตัวเลขจากใบคะแนน/แบบบันทึก แล้วแปลงเป็นระดับ 0-3 ----------
-   ชนิด (type): level = เลือกระดับตามที่เครื่องมือให้ (labels "ชื่อ=ระดับ" คั่นด้วย ,) · score = คะแนนที่ได้/คะแนนเต็ม (pass = % ผ่าน)
-   count0 = จำนวนที่ไม่ควรมี (0 ดีที่สุด) · hours = ชั่วโมงสะสม (pass = ชั่วโมงเป้าหมาย, รวมจากแบบสังเกตในระบบ) · ratio = ครั้งที่ทำ/ครั้งที่กำหนด (เติมจากแบบสังเกตเวร)
-   main = เครื่องมือหลัก (ถ้ามีกรอกเครื่องมือหลัก ใช้เฉพาะตัวหลัก) · ตั้งค่าได้ที่ ตั้งค่า > เครื่องมือ KPI */
+/* ---------- เครื่องมือวัด KPI: ใช้เครื่องมือเดิมในไฟล์ DE (สไลด์ 41-43) ระบบรับตัวเลขจากใบคะแนน/แบบบันทึก แล้วตัดสิน ผ่าน/ไม่ผ่าน รายคน ----------
+   ชนิด (type): level = เลือกผลตามที่เครื่องมือให้ (labels "ชื่อ=ผ่าน/ไม่ผ่าน" คั่นด้วย ,) · score = คะแนนที่ได้/คะแนนเต็ม (pass = % ที่ถือว่าผ่าน)
+   count0 = ผ่านเมื่อเป็น 0 (เช่น 0 ร มส.) · hours = ชั่วโมงสะสม (pass = ชั่วโมงเป้าหมาย, รวมจากแบบสังเกตในระบบ) · ratio = ครั้งที่ทำ/ครั้งที่กำหนด (pass = % ที่ถือว่าผ่าน)
+   main = เครื่องมือหลัก: KPI ผ่านเมื่อผ่านทุกเครื่องมือหลักที่กรอก (ถ้าไม่มีกรอกตัวหลักเลย ใช้ตัวเสริม) · ตั้งค่าได้ที่ ตั้งค่า > เครื่องมือ KPI
+   ผลของกลุ่ม = ร้อยละของนักเรียน Red Zone ที่ผ่าน (ตรงกับคำบรรยาย KPI ใน DE) */
 const BEH = [['t', 'ตรงเวลา'], ['p', 'มีส่วนร่วม'], ['f', 'ทำจนเสร็จ'], ['h', 'ช่วยเหลือผู้อื่น']];
 const OBS_KIND = { vol: 'จิตอาสา/สาธารณะประโยชน์', duty: 'เวรดูแลเขตพื้นที่/5ส', act: 'กิจกรรมพัฒนาตามแผน DE/โฮมรูม' };
-const TOOL_TYPE = { level: 'เลือกระดับตามเครื่องมือ', score: 'คะแนนที่ได้/คะแนนเต็ม', count0: 'นับจำนวน (0 ดีที่สุด)', hours: 'ชั่วโมงสะสม (+แบบสังเกต)', ratio: 'ครั้งที่ทำ/ครั้งที่กำหนด (+แบบสังเกตเวร)' };
+const TOOL_TYPE = { level: 'เลือกผลตามเครื่องมือ (ระดับ/เหมาะสม)', score: 'คะแนนที่ได้/คะแนนเต็ม', count0: 'นับจำนวน (ผ่านเมื่อเป็น 0)', hours: 'ชั่วโมงสะสม (+แบบสังเกต)', ratio: 'ครั้งที่ทำ/ครั้งที่กำหนด (+แบบสังเกตเวร)' };
 const DEF_TOOLS = {
-  '1.1.1': [{ name: 'แบบบันทึกและแบบสรุปคะแนนพฤติกรรม/ความประพฤตินักเรียน', type: 'level', labels: 'ต้องปรับปรุง=0, พอใช้=1, ดี=2, ดีมาก=3', main: true, owner: '', when: 'สรุปทุกเดือน' }],
-  '1.1.2': [{ name: 'แบบประเมินการออกแบบและจัดทำสมุดแผนการเรียนรายบุคคล', type: 'level', labels: 'ยังไม่ทำ/ไม่ส่ง=0, ไม่เหมาะสม=1, เหมาะสม=3', main: true, owner: '', when: '' }],
+  '1.1.1': [{ name: 'แบบบันทึกและแบบสรุปคะแนนพฤติกรรม/ความประพฤตินักเรียน', type: 'level', labels: 'ต้องปรับปรุง=ไม่ผ่าน, พอใช้=ไม่ผ่าน, ดี=ผ่าน, ดีมาก=ผ่าน', main: true, owner: '', when: 'สรุปทุกเดือน' }],
+  '1.1.2': [{ name: 'แบบประเมินการออกแบบและจัดทำสมุดแผนการเรียนรายบุคคล', type: 'level', labels: 'ยังไม่ทำ/ไม่ส่ง=ไม่ผ่าน, ไม่เหมาะสม=ไม่ผ่าน, เหมาะสม=ผ่าน', main: true, owner: '', when: '' }],
   '1.1.3': [{ name: 'แบบประเมินการปฏิบัติตามสมุดแผนการเรียนรายบุคคล (คาบแนะแนว)', type: 'score', max: '', pass: 70, main: true, owner: '', when: '' }],
   '1.1.4': [{ name: 'รายงานผลการเรียน 0 ร มส. (งานทะเบียน/วัดผล) *เพิ่มเพราะ DE ยังไม่ระบุเครื่องมือ', type: 'count0', main: true, owner: '', when: 'สิ้นภาคเรียน/ปลายทาง' }],
   '1.2.1': [{ name: 'แบบประเมินทักษะการคิดเชิงวิพากษ์ของ 8 กลุ่มสาระการเรียนรู้', type: 'score', max: '', pass: 70, main: true, owner: '', when: '' },
             { name: 'แบบประเมินทักษะการเขียนบทร้อยกรอง (กิจกรรมอบรมพัฒนาการอ่านการเขียนวรรณกรรม)', type: 'score', max: '', pass: 70, main: false, owner: '', when: '' }],
   '1.3.1': [{ name: 'แบบบันทึกและสรุปผลการเข้าร่วมกิจกรรมสาธารณะประโยชน์', type: 'hours', pass: 10, main: true, owner: '', when: 'สะสมทั้งภาคเรียน' }],
-  '1.3.2': [{ name: 'แบบบันทึกและสรุปผลการเข้าร่วมกิจกรรมดูแลเขตพื้นที่ + กิจกรรม 5ส', type: 'ratio', main: true, owner: '', when: 'ทุกเดือน' }]
+  '1.3.2': [{ name: 'แบบบันทึกและสรุปผลการเข้าร่วมกิจกรรมดูแลเขตพื้นที่ + กิจกรรม 5ส', type: 'ratio', pass: 80, main: true, owner: '', when: 'ทุกเดือน' }]
 };
 const nOK = x => x !== '' && x != null && !isNaN(+x);
+const defPass = t => t.type === 'hours' ? 10 : t.type === 'ratio' ? 80 : 70;
 function lvLabels(t) { const raw = String(t.labels || '').split(',').map(x => x.trim()).filter(Boolean), n = raw.length;
-  return raw.map((x, i) => { const m = x.match(/^(.*?)\s*=\s*([0-3])$/); return m ? { t: m[1], l: +m[2] } : { t: x, l: n > 1 ? Math.round(i * 3 / (n - 1)) : 3 }; }); }
+  return raw.map((x, i) => { const m = x.match(/^(.*?)\s*=\s*(ผ่าน|ไม่ผ่าน|[0-3])$/); return m ? { t: m[1], ok: m[2] === 'ผ่าน' || (/[0-3]/.test(m[2]) && +m[2] >= 2) } : { t: x, ok: i >= n / 2 }; }); }
 function toolRule(t) {
-  if (t.type === 'level') return lvLabels(t).map(x => x.t + ' = ' + x.l).join(' · ');
-  if (t.type === 'score') { const p = +t.pass || 70; return `ได้ต่ำกว่า ${p / 2}% = 0 · ${p / 2}–${p - 1}% = 1 · ${p}–${Math.floor((p + 100) / 2) - 1}% = 2 (ผ่าน) · ${Math.floor((p + 100) / 2)}% ขึ้นไป = 3`; }
-  if (t.type === 'count0') return '0 = 3 (ผ่าน) · 1 = 2 · 2 = 1 · 3 ขึ้นไป = 0';
-  if (t.type === 'hours') { const h = +t.pass || 10; return `0 ชม. = 0 · ต่ำกว่า ${h / 2} = 1 · ${h / 2}–${h} ไม่ถึง = 2 · ${h} ชม. ขึ้นไป = 3 (ผ่าน)`; }
-  if (t.type === 'ratio') return 'ทำครบ 100% = 3 (ผ่าน) · 80–99% = 2 · 50–79% = 1 · ต่ำกว่า 50% = 0';
+  const p = +t.pass || defPass(t);
+  if (t.type === 'level') return 'ผ่าน: ' + lvLabels(t).filter(x => x.ok).map(x => x.t).join(', ');
+  if (t.type === 'score') return `ผ่านเมื่อได้ ${p}% ของคะแนนเต็มขึ้นไป`;
+  if (t.type === 'count0') return 'ผ่านเมื่อเป็น 0';
+  if (t.type === 'hours') return `ผ่านเมื่อรวม ${p} ชั่วโมงขึ้นไป`;
+  if (t.type === 'ratio') return `ผ่านเมื่อทำได้ ${p}% ของครั้งที่กำหนดขึ้นไป`;
   return '';
 }
-function toolLevel(t, r, ctx) {
-  r = r || {};
-  if (t.type === 'level') { if (!nOK(r.l)) return null; const L = lvLabels(t)[+r.l]; return L ? L.l : null; }
-  if (t.type === 'score') { const m = nOK(r.m) ? +r.m : +t.max; if (!nOK(r.g) || !m) return null; const pc = 100 * Math.min(+r.g, m) / m, p = +t.pass || 70; return pc >= (p + 100) / 2 ? 3 : pc >= p ? 2 : pc >= p / 2 ? 1 : 0; }
-  if (t.type === 'count0') return !nOK(r.n) ? null : +r.n === 0 ? 3 : +r.n === 1 ? 2 : +r.n === 2 ? 1 : 0;
-  if (t.type === 'hours') { if (!nOK(r.x)) return null; const h = +r.x + ((ctx && ctx.volH) || 0), p = +t.pass || 10; return h <= 0 ? 0 : h < p / 2 ? 1 : h < p ? 2 : 3; }
-  if (t.type === 'ratio') { if (!nOK(r.d) || !nOK(r.k) || !+r.d) return null; const q = Math.min(+r.k, +r.d) / +r.d; return q >= 1 ? 3 : q >= 0.8 ? 2 : q >= 0.5 ? 1 : 0; }
+function toolPass(t, r, ctx) {   // 1 = ผ่าน, 0 = ไม่ผ่าน, null = ยังไม่กรอก
+  r = r || {}; const p = +t.pass || defPass(t);
+  if (t.type === 'level') { if (!nOK(r.l)) return null; const L = lvLabels(t)[+r.l]; return L ? (L.ok ? 1 : 0) : null; }
+  if (t.type === 'score') { const m = nOK(r.m) ? +r.m : +t.max; if (!nOK(r.g) || !m) return null; return 100 * +r.g / m >= p ? 1 : 0; }
+  if (t.type === 'count0') return !nOK(r.n) ? null : +r.n === 0 ? 1 : 0;
+  if (t.type === 'hours') { if (!nOK(r.x)) return null; return +r.x + ((ctx && ctx.volH) || 0) >= p ? 1 : 0; }
+  if (t.type === 'ratio') { if (!nOK(r.d) || !nOK(r.k) || !+r.d) return null; return 100 * +r.k / +r.d >= p ? 1 : 0; }
   return null;
 }
 const toolsOf = code => ((S.cfg.kpiTools || {})['k' + code.replace(/\./g, '')] || DEF_TOOLS[code] || []);   // เก็บใน settings เป็น kpiTools.k111 (ไม่มีจุดในชื่อฟิลด์)
 const kk = code => 'k' + code.replace(/\./g, '');   // คีย์เก็บค่าดิบของแต่ละ KPI เช่น k111 → { t0: {...}, t1: {...} }
-function kpiLevel(code, raw, ctx) {
-  const ts = toolsOf(code), got = ts.map((t, i) => ({ main: t.main !== false, l: toolLevel(t, (raw || {})['t' + i], ctx) })).filter(x => x.l != null);
+function kpiPass(code, raw, ctx) {
+  const got = toolsOf(code).map((t, i) => ({ main: t.main !== false, p: toolPass(t, (raw || {})['t' + i], ctx) })).filter(x => x.p != null);
   if (!got.length) return null; const use = got.some(x => x.main) ? got.filter(x => x.main) : got;
-  return Math.round(use.reduce((a, x) => a + x.l, 0) / use.length);
+  return use.every(x => x.p === 1) ? 1 : 0;
 }
 // บริบทจากแบบสังเกต: obs = รายการบันทึกกิจกรรม, month = 'YYYY-MM' หรือ 'final'
 function obsCtx(obs, sid, month) {
@@ -102,7 +105,7 @@ function obsCtx(obs, sid, month) {
     if (o.kind === 'act' && inM(o.date)) { act++; if (m.a) actIn++; } });
   return { volH: Math.round(volH * 10) / 10, dutyN, dutyDone, act, actIn };
 }
-const kpiLevels = (issue, v, ctx) => ISS[issue].kpis.map(q => kpiLevel(q.code, (v || {})[kk(q.code)], ctx));
+const kpiPasses = (issue, v, ctx) => ISS[issue].kpis.map(q => kpiPass(q.code, (v || {})[kk(q.code)], ctx));   // ต่อ KPI: 1 ผ่าน / 0 ไม่ผ่าน / null
 const ROUND_NAME = { pre: 'ประเมินก่อน (คัดกรอง)', mid: 'ตรวจกลางทาง', post: 'ประเมินหลังกิจกรรม', mon: 'บันทึกติดตามรายเดือน' };
 const ZN = { g: 'เขียว', y: 'เหลือง', r: 'แดง' }, ZR = { r: 0, y: 1, g: 2 };
 const MONTHS = ['2026-12', '2027-01', '2027-02', '2027-03', 'final'];
@@ -112,9 +115,8 @@ const monthLabel = m => m === 'final' ? 'สรุปปลายทาง' : TH
 const DEF = {
   schoolName: 'โรงเรียนกระดุมทองวิทยา', appTitle: 'ระบบวิเคราะห์และติดตาม Redzone', fy: 2570, years: [2570],
   cut: { red: 3, yellow: 6 },      // ผลรวม 0-9 ต่อประเด็น: แดง ≤ red, เหลือง ≤ yellow, นอกนั้นเขียว
-  w: 0.5,                          // น้ำหนักคะแนนครูในคะแนนรวมหลังกิจกรรม (ที่เหลือคือหลักฐาน KPI)
   gain: 2,                         // คะแนนที่ต้องเพิ่มอย่างน้อยจึงนับว่าขยับ
-  tol: 0,                          // ยอมให้ระดับ KPI ต่ำกว่าระดับคะแนนครูได้กี่ระดับ จึงยังนับว่ายืนยัน
+  need: 50,                        // นักเรียนต้องผ่าน KPI ของประเด็นตนเองอย่างน้อยกี่ % (50 = อย่างน้อยครึ่งหนึ่ง)
   cap: 10,                         // จำนวนกลุ่มแดงสูงสุดต่อประเด็น (ใช้ตอนเลือกอัตโนมัติ)
   owners: { a: 'ครูเดชา วงศ์เจริญ · ครูยุพา ทองคำ', b: 'ครูนนทพัทธ์ หิรัญเรือง', c: 'ครูอาจหาญ วิริยโกศล' },
   // รายชื่อครูเริ่มต้น (ชื่อ ชื่อเรียก ตำแหน่ง เท่านั้น) แก้ได้ที่ ตั้งค่า > ครู
@@ -255,12 +257,14 @@ function analyzeRound(round) {
     return { st, r, sc, z, reds: as ? as.reds : [], issue: as ? as.issue : null, why: as ? as.why : '', concern: r ? r.concern : '' };
   });
 }
-function kpiOf(sid) {   // หลักฐาน KPI ล่าสุดของนักเรียน: เดือน 'final' ก่อน ไม่มีก็ใช้เดือนล่าสุดที่บันทึก
-  const mine = Object.values(S.logs).filter(l => l.sid === sid && l.k && l.k.every(x => x != null));
+function kpiOf(sid) {   // หลักฐาน KPI ล่าสุดของนักเรียน: เดือน 'final' ก่อน ไม่มีก็ใช้เดือนล่าสุดที่บันทึก · k = [1 ผ่าน / 0 ไม่ผ่าน] ต่อ KPI
+  const mine = Object.values(S.logs).filter(l => l.sid === sid && l.k && l.k.every(x => x === 0 || x === 1));
   if (!mine.length) return null;
   const f = mine.find(l => l.month === 'final'); const l = f || mine.sort((a, b) => a.month.localeCompare(b.month)).pop();
-  const avg = l.k.reduce((a, b) => a + b, 0) / l.k.length; return { sum9: Math.round(avg * 30) / 10, avg, month: l.month };  // แปลงเป็นสเกล 0-9 เท่ากับคะแนนครู ไม่ว่าประเด็นมี KPI กี่ข้อ
+  const p = l.k.filter(x => x === 1).length, n = l.k.length;
+  return { p, n, k: l.k, ok: n > 0 && 100 * p / n >= (S.cfg.need == null ? 50 : S.cfg.need), month: l.month };
 }
+const kpiCell = kp => kp ? `<span class="chip ${kp.ok ? 'g' : 'r'}">${kp.ok ? '✓' : '✗'} ผ่าน ${kp.p}/${kp.n}</span>` : '-';
 function judge() {
   const cfg = S.cfg, cut = cfg.cut;
   return Object.values(S.cohort).map(c => {
@@ -269,18 +273,20 @@ function judge() {
     const post = sums(S.ratings['post_' + st.id]); const po = post ? post[k] : null;
     const kp = kpiOf(st.id);
     const zPre = pre == null ? null : zoneOf(pre, cut), zPost = po == null ? null : zoneOf(po, cut);
-    const zK = kp ? zoneOf(kp.sum9, cut) : null;
     const moved = zPre && zPost ? ZR[zPost] > ZR[zPre] && po - pre >= cfg.gain : null;
     const declined = zPre && zPost ? ZR[zPost] < ZR[zPre] : null;
-    const confirmed = moved && zK ? ZR[zK] >= ZR[zPost] - cfg.tol : null;
-    const merged = po != null && kp ? cfg.w * po + (1 - cfg.w) * kp.sum9 : null;
-    const zF = merged == null ? zPost : zoneOf(Math.round(merged * 10) / 10, cut);
+    const confirmed = moved && kp ? kp.ok : null;
     let status = 'wait';
     if (po != null) status = moved ? (kp ? (confirmed ? 'ok' : 'review') : 'nokpi') : (declined ? 'down' : 'same');
-    return { c, st, k, pre, po, kp, zPre, zPost, zK, moved, declined, confirmed, merged, zF, status, gain: po != null && pre != null ? po - pre : null };
+    return { c, st, k, pre, po, kp, zPre, zPost, zF: zPost, moved, declined, confirmed, status, gain: po != null && pre != null ? po - pre : null };
   });
 }
-const STATUS = { ok: ['ขยับและยืนยันแล้ว', 'g'], review: ['ขยับ แต่ KPI ไม่ยืนยัน (ทบทวน)', 'y'], nokpi: ['ขยับ รอหลักฐาน KPI', 'b'], same: ['ยังไม่ขยับ', 'r'], down: ['ลดลง', 'r'], wait: ['รอประเมินหลัง', 'n'] };
+// ร้อยละนักเรียน Red Zone ที่ผ่านแต่ละ KPI (ใช้หลักฐานล่าสุดของแต่ละคน)
+function kpiGroup() {
+  return ISSUES.map(I => { const cs = Object.values(S.cohort).filter(c => c.issue === I.k), ks = cs.map(c => kpiOf(c.sid));
+    return { I, n: cs.length, rows: I.kpis.map((q, i) => { const have = ks.filter(x => x && x.k[i] != null); return { q, m: have.length, p: have.filter(x => x.k[i] === 1).length }; }), ok: ks.filter(x => x && x.ok).length }; });
+}
+const STATUS = { ok: ['ขยับและยืนยันแล้ว', 'g'], review: ['ขยับ แต่ยังไม่ผ่าน KPI (ทบทวน)', 'y'], nokpi: ['ขยับ รอหลักฐาน KPI', 'b'], same: ['ยังไม่ขยับ', 'r'], down: ['ลดลง', 'r'], wait: ['รอประเมินหลัง', 'n'] };
 
 /* ---------- แบรนด์ (โลโก้/ไอคอน) ---------- */
 function applyBrand() {
