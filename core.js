@@ -48,6 +48,61 @@ const ISSUES = [
 ];
 const IK = ISSUES.map(i => i.k);
 const ISS = Object.fromEntries(ISSUES.map(i => [i.k, i]));
+/* ---------- เครื่องมือวัด KPI: ใช้เครื่องมือเดิมในไฟล์ DE (สไลด์ 41-43) ระบบรับตัวเลขจากใบคะแนน/แบบบันทึก แล้วแปลงเป็นระดับ 0-3 ----------
+   ชนิด (type): level = เลือกระดับตามที่เครื่องมือให้ (labels "ชื่อ=ระดับ" คั่นด้วย ,) · score = คะแนนที่ได้/คะแนนเต็ม (pass = % ผ่าน)
+   count0 = จำนวนที่ไม่ควรมี (0 ดีที่สุด) · hours = ชั่วโมงสะสม (pass = ชั่วโมงเป้าหมาย, รวมจากแบบสังเกตในระบบ) · ratio = ครั้งที่ทำ/ครั้งที่กำหนด (เติมจากแบบสังเกตเวร)
+   main = เครื่องมือหลัก (ถ้ามีกรอกเครื่องมือหลัก ใช้เฉพาะตัวหลัก) · ตั้งค่าได้ที่ ตั้งค่า > เครื่องมือ KPI */
+const BEH = [['t', 'ตรงเวลา'], ['p', 'มีส่วนร่วม'], ['f', 'ทำจนเสร็จ'], ['h', 'ช่วยเหลือผู้อื่น']];
+const OBS_KIND = { vol: 'จิตอาสา/สาธารณะประโยชน์', duty: 'เวรดูแลเขตพื้นที่/5ส', act: 'กิจกรรมพัฒนาตามแผน DE/โฮมรูม' };
+const TOOL_TYPE = { level: 'เลือกระดับตามเครื่องมือ', score: 'คะแนนที่ได้/คะแนนเต็ม', count0: 'นับจำนวน (0 ดีที่สุด)', hours: 'ชั่วโมงสะสม (+แบบสังเกต)', ratio: 'ครั้งที่ทำ/ครั้งที่กำหนด (+แบบสังเกตเวร)' };
+const DEF_TOOLS = {
+  '1.1.1': [{ name: 'แบบบันทึกและแบบสรุปคะแนนพฤติกรรม/ความประพฤตินักเรียน', type: 'level', labels: 'ต้องปรับปรุง=0, พอใช้=1, ดี=2, ดีมาก=3', main: true, owner: '', when: 'สรุปทุกเดือน' }],
+  '1.1.2': [{ name: 'แบบประเมินการออกแบบและจัดทำสมุดแผนการเรียนรายบุคคล', type: 'level', labels: 'ยังไม่ทำ/ไม่ส่ง=0, ไม่เหมาะสม=1, เหมาะสม=3', main: true, owner: '', when: '' }],
+  '1.1.3': [{ name: 'แบบประเมินการปฏิบัติตามสมุดแผนการเรียนรายบุคคล (คาบแนะแนว)', type: 'score', max: '', pass: 70, main: true, owner: '', when: '' }],
+  '1.1.4': [{ name: 'รายงานผลการเรียน 0 ร มส. (งานทะเบียน/วัดผล) *เพิ่มเพราะ DE ยังไม่ระบุเครื่องมือ', type: 'count0', main: true, owner: '', when: 'สิ้นภาคเรียน/ปลายทาง' }],
+  '1.2.1': [{ name: 'แบบประเมินทักษะการคิดเชิงวิพากษ์ของ 8 กลุ่มสาระการเรียนรู้', type: 'score', max: '', pass: 70, main: true, owner: '', when: '' },
+            { name: 'แบบประเมินทักษะการเขียนบทร้อยกรอง (กิจกรรมอบรมพัฒนาการอ่านการเขียนวรรณกรรม)', type: 'score', max: '', pass: 70, main: false, owner: '', when: '' }],
+  '1.3.1': [{ name: 'แบบบันทึกและสรุปผลการเข้าร่วมกิจกรรมสาธารณะประโยชน์', type: 'hours', pass: 10, main: true, owner: '', when: 'สะสมทั้งภาคเรียน' }],
+  '1.3.2': [{ name: 'แบบบันทึกและสรุปผลการเข้าร่วมกิจกรรมดูแลเขตพื้นที่ + กิจกรรม 5ส', type: 'ratio', main: true, owner: '', when: 'ทุกเดือน' }]
+};
+const nOK = x => x !== '' && x != null && !isNaN(+x);
+function lvLabels(t) { const raw = String(t.labels || '').split(',').map(x => x.trim()).filter(Boolean), n = raw.length;
+  return raw.map((x, i) => { const m = x.match(/^(.*?)\s*=\s*([0-3])$/); return m ? { t: m[1], l: +m[2] } : { t: x, l: n > 1 ? Math.round(i * 3 / (n - 1)) : 3 }; }); }
+function toolRule(t) {
+  if (t.type === 'level') return lvLabels(t).map(x => x.t + ' = ' + x.l).join(' · ');
+  if (t.type === 'score') { const p = +t.pass || 70; return `ได้ต่ำกว่า ${p / 2}% = 0 · ${p / 2}–${p - 1}% = 1 · ${p}–${Math.floor((p + 100) / 2) - 1}% = 2 (ผ่าน) · ${Math.floor((p + 100) / 2)}% ขึ้นไป = 3`; }
+  if (t.type === 'count0') return '0 = 3 (ผ่าน) · 1 = 2 · 2 = 1 · 3 ขึ้นไป = 0';
+  if (t.type === 'hours') { const h = +t.pass || 10; return `0 ชม. = 0 · ต่ำกว่า ${h / 2} = 1 · ${h / 2}–${h} ไม่ถึง = 2 · ${h} ชม. ขึ้นไป = 3 (ผ่าน)`; }
+  if (t.type === 'ratio') return 'ทำครบ 100% = 3 (ผ่าน) · 80–99% = 2 · 50–79% = 1 · ต่ำกว่า 50% = 0';
+  return '';
+}
+function toolLevel(t, r, ctx) {
+  r = r || {};
+  if (t.type === 'level') { if (!nOK(r.l)) return null; const L = lvLabels(t)[+r.l]; return L ? L.l : null; }
+  if (t.type === 'score') { const m = nOK(r.m) ? +r.m : +t.max; if (!nOK(r.g) || !m) return null; const pc = 100 * Math.min(+r.g, m) / m, p = +t.pass || 70; return pc >= (p + 100) / 2 ? 3 : pc >= p ? 2 : pc >= p / 2 ? 1 : 0; }
+  if (t.type === 'count0') return !nOK(r.n) ? null : +r.n === 0 ? 3 : +r.n === 1 ? 2 : +r.n === 2 ? 1 : 0;
+  if (t.type === 'hours') { if (!nOK(r.x)) return null; const h = +r.x + ((ctx && ctx.volH) || 0), p = +t.pass || 10; return h <= 0 ? 0 : h < p / 2 ? 1 : h < p ? 2 : 3; }
+  if (t.type === 'ratio') { if (!nOK(r.d) || !nOK(r.k) || !+r.d) return null; const q = Math.min(+r.k, +r.d) / +r.d; return q >= 1 ? 3 : q >= 0.8 ? 2 : q >= 0.5 ? 1 : 0; }
+  return null;
+}
+const toolsOf = code => ((S.cfg.kpiTools || {})['k' + code.replace(/\./g, '')] || DEF_TOOLS[code] || []);   // เก็บใน settings เป็น kpiTools.k111 (ไม่มีจุดในชื่อฟิลด์)
+const kk = code => 'k' + code.replace(/\./g, '');   // คีย์เก็บค่าดิบของแต่ละ KPI เช่น k111 → { t0: {...}, t1: {...} }
+function kpiLevel(code, raw, ctx) {
+  const ts = toolsOf(code), got = ts.map((t, i) => ({ main: t.main !== false, l: toolLevel(t, (raw || {})['t' + i], ctx) })).filter(x => x.l != null);
+  if (!got.length) return null; const use = got.some(x => x.main) ? got.filter(x => x.main) : got;
+  return Math.round(use.reduce((a, x) => a + x.l, 0) / use.length);
+}
+// บริบทจากแบบสังเกต: obs = รายการบันทึกกิจกรรม, month = 'YYYY-MM' หรือ 'final'
+function obsCtx(obs, sid, month) {
+  const upto = d => month === 'final' || String(d).slice(0, 7) <= month, inM = d => month === 'final' || String(d).slice(0, 7) === month;
+  let volH = 0, dutyN = 0, dutyDone = 0, act = 0, actIn = 0;
+  (obs || []).forEach(o => { const m = (o.marks || {})[sid]; if (!m) return;
+    if (o.kind === 'vol' && m.a && upto(o.date)) volH += +o.hours || 0;
+    if (o.kind === 'duty' && inM(o.date)) { dutyN++; if (m.a) dutyDone++; }
+    if (o.kind === 'act' && inM(o.date)) { act++; if (m.a) actIn++; } });
+  return { volH: Math.round(volH * 10) / 10, dutyN, dutyDone, act, actIn };
+}
+const kpiLevels = (issue, v, ctx) => ISS[issue].kpis.map(q => kpiLevel(q.code, (v || {})[kk(q.code)], ctx));
 const ROUND_NAME = { pre: 'ประเมินก่อน (คัดกรอง)', mid: 'ตรวจกลางทาง', post: 'ประเมินหลังกิจกรรม', mon: 'บันทึกติดตามรายเดือน' };
 const ZN = { g: 'เขียว', y: 'เหลือง', r: 'แดง' }, ZR = { r: 0, y: 1, g: 2 };
 const MONTHS = ['2026-12', '2027-01', '2027-02', '2027-03', 'final'];
@@ -80,7 +135,8 @@ const DEF = {
     { name: 'นางสาวปริมปภาพร บาอินทร์', nick: 'ครูปริม', pos: 'ครูอัตราจ้าง' },
     { name: 'นายต้นกล้า เพชรเลื่อน', nick: 'ครูต้นกล้า', pos: 'ครูอัตราจ้าง' }
   ],
-  logo: '', fav: '', touch: ''
+  logo: '', fav: '', touch: '',
+  kpiTools: null                 // null = ใช้ DEF_TOOLS
 };
 
 /* ---------- ตัวช่วย ---------- */
@@ -153,7 +209,7 @@ async function adminLogout() {
 }
 
 /* ---------- สถานะข้อมูล ---------- */
-const S = { cfg: Object.assign({}, DEF), fy: DEF.fy, students: [], classes: [], links: [], ratings: {}, cohort: {}, logs: {}, tab: 'home', sub: '', asUser: false, loaded: false };
+const S = { cfg: Object.assign({}, DEF), fy: DEF.fy, students: [], classes: [], links: [], ratings: {}, cohort: {}, logs: {}, obs: [], tab: 'home', sub: '', asUser: false, loaded: false };
 const P = c => 'fy/' + S.fy + '/' + c;
 
 async function loadSettings() {
@@ -164,13 +220,14 @@ async function loadSettings() {
   if (!S.cfg.years.includes(fy)) S.cfg.years = [...S.cfg.years, fy].sort();
 }
 async function loadAll() {
-  const [st, cl, li, ra, co, lo] = await Promise.all(['students', 'classes', 'links', 'ratings', 'cohort', 'logs'].map(c => D.list(P(c))));
+  const [st, cl, li, ra, co, lo, ob] = await Promise.all(['students', 'classes', 'links', 'ratings', 'cohort', 'logs', 'obs'].map(c => D.list(P(c))));
   S.students = st.sort((a, b) => a.classId.localeCompare(b.classId) || (a.no - b.no));
   S.classes = cl.sort((a, b) => a.name.localeCompare(b.name, 'th', { numeric: true }));
   S.links = li.sort((a, b) => (b.at || 0) - (a.at || 0));
   S.ratings = Object.fromEntries(ra.map(r => [r.id, r]));
   S.cohort = Object.fromEntries(co.map(r => [r.id, r]));
   S.logs = Object.fromEntries(lo.map(r => [r.id, r]));
+  S.obs = ob.sort((a, b) => String(b.date).localeCompare(String(a.date)));
   S.loaded = true;
 }
 

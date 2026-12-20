@@ -47,9 +47,20 @@ service cloud.firestore {
       allow read: if isAdmin() || (signedIn() && linkOk(fy, resource.data.linkId));
       allow create, update: if isAdmin() || (
         linkOk(fy, request.resource.data.linkId)
-        && request.resource.data.keys().hasOnly(['sid', 'month', 'issue', 'k', 'action', 'note', 'by', 'linkId', 'at'])
+        && request.resource.data.keys().hasOnly(['sid', 'month', 'issue', 'k', 'v', 'action', 'note', 'by', 'linkId', 'at'])
         && id == request.resource.data.month + '_' + request.resource.data.sid);
       allow delete: if isAdmin();
+    }
+
+    // แบบสังเกตการร่วมกิจกรรม (ครูประจำชั้นบันทึกผ่านลิงก์ติดตามรายระดับชั้น)
+    match /fy/{fy}/obs/{id} {
+      allow read: if isAdmin() || (signedIn() && linkOk(fy, resource.data.linkId));
+      allow create, update: if isAdmin() || (
+        linkOk(fy, request.resource.data.linkId)
+        && request.resource.data.keys().hasOnly(['date', 'title', 'kind', 'hours', 'grade', 'marks', 'note', 'by', 'linkId', 'at'])
+        && request.resource.data.kind in ['vol', 'duty', 'act']
+        && (resource == null || resource.data.linkId == request.resource.data.linkId));
+      allow delete: if isAdmin() || (signedIn() && linkOk(fy, resource.data.linkId));
     }
 
     // ทะเบียนนักเรียน ห้อง กลุ่มที่ยืนยัน: แอดมินเท่านั้น
