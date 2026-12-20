@@ -229,18 +229,18 @@ function cohortHTML() {
   const onAll = k => rows.filter(r => S.sel[r.st.id].on && S.sel[r.st.id].issue === k);
   const mat = grades.map(g => [g, IK.map(k => onAll(k).filter(r => gradeOf(r.st.classId) === g).length)]);
   const item = (r, k) => { const s = S.sel[r.st.id], multi = r.reds.length > 1;
-    return `<label class="citem ${s.on ? 'on' : ''}"><input type="checkbox" ${s.on ? 'checked' : ''} onchange="S.sel['${r.st.id}'].on=this.checked;render()">
+    return `<label class="citem ${s.on ? 'on' : ''}${multi ? ' drag' : ''}" ${multi ? `draggable="true" ondragstart="dragStart(event,'${r.st.id}','${r.reds.join(',')}')" ondragend="dragEnd()" title="ลากไปวางในประเด็นอื่นที่นักเรียนคนนี้แดงได้"` : ''}>${multi ? '<span class="grip">⠿</span>' : ''}<input type="checkbox" ${s.on ? 'checked' : ''} onchange="S.sel['${r.st.id}'].on=this.checked;render()">
      <span class="cn"><b>${esc(r.st.name)}</b><span class="small mute">${esc(className(r.st.classId))} เลขที่ ${r.st.no}${multi ? ' · <span class="chip r" title="แดงหลายประเด็น">แดง ' + r.reds.length + ' ประเด็น</span>' : ''}${r.concern && r.concern !== 'none' ? ' · ครูห่วง: ' + ISS[r.concern].name : ''}</span></span>
      <span class="cs">${r.sc[k]}<small>/9</small></span>
      ${multi ? `<select class="cmv" title="ย้ายประเด็น" onclick="event.stopPropagation()" onchange="S.sel['${r.st.id}'].issue=this.value;render()">${ISSUES.filter(I => r.reds.includes(I.k) || I.k === s.issue).map(I => `<option value="${I.k}" ${s.issue === I.k ? 'selected' : ''}>${I.name}</option>`).join('')}</select>` : ''}</label>`; };
   const col = I => { const list = vis.filter(r => S.sel[r.st.id].issue === I.k).sort((a, b) => gradeOf(a.st.classId).localeCompare(gradeOf(b.st.classId), 'th', { numeric: true }) || a.sc[I.k] - b.sc[I.k] || a.st.no - b.st.no);
     const byG = {}; list.forEach(r => (byG[gradeOf(r.st.classId)] = byG[gradeOf(r.st.classId)] || []).push(r));
     const n = onAll(I.k).length, over = n > S.cfg.cap;
-    return `<div class="card ccol" style="--ic:${I.color}"><div class="cch"><h3>${I.name}</h3><span class="chip ${over ? 'r' : 'g'}">เลือก ${n}/${S.cfg.cap}</span></div><div class="small mute">ผู้ดูแล: ${esc(ownerOf(I.k))}</div>
+    return `<div class="card ccol" style="--ic:${I.color}" data-k="${I.k}" ondragover="dragOver(event,'${I.k}')" ondragleave="this.classList.remove('dok','dno')" ondrop="dropTo(event,'${I.k}')"><div class="cch"><h3>${I.name}</h3><span class="chip ${over ? 'r' : 'g'}">เลือก ${n}/${S.cfg.cap}</span></div><div class="small mute">ผู้ดูแล: ${esc(ownerOf(I.k))}</div>
      <div class="row" style="margin:8px 0"><button class="sm ghost" onclick="colSel('${I.k}',true)">เลือกทั้งหมดที่เห็น</button><button class="sm ghost" onclick="colSel('${I.k}',false)">ล้าง</button></div>
      ${list.length ? Object.entries(byG).map(([g, rs]) => `<div class="cgh">${esc(g)} <span class="mute">· เลือก ${rs.filter(r => S.sel[r.st.id].on).length}/${rs.length}</span></div>${rs.map(r => item(r, I.k)).join('')}`).join('') : '<div class="mute small" style="padding:10px 0">ไม่มีรายชื่อตามตัวกรอง</div>'}</div>`; };
   return `<div class="card"><div class="row"><h3 class="grow" style="margin:0">กลุ่ม Red Zone ที่ยืนยันแล้ว: ${cur.length} คน</h3>${ISSUES.map(I => `<span class="pill" style="--pc:${I.color}">${I.name} ${cur.filter(c => c.issue === I.k).length}</span>`).join(' ')}</div>
-   <div class="hint" style="margin-bottom:0">กติกา 1 คน 1 ประเด็น: ระบบจัดเข้าคอลัมน์ให้แล้ว นักเรียนที่แดงหลายประเด็นย้ายคอลัมน์ได้จากช่องเลือกท้ายชื่อ · ติ๊กเลือกแล้วกดยืนยันด้านล่าง</div></div>
+   <div class="hint" style="margin-bottom:0">กติกา 1 คน 1 ประเด็น: ระบบจัดเข้าคอลัมน์ให้แล้ว นักเรียนที่แดงหลายประเด็น (มีไอคอน ⠿) <b>ลากไปวางคอลัมน์อื่นได้</b> เฉพาะประเด็นที่ตัวเองแดง หรือใช้ช่องเลือกท้ายชื่อ · ติ๊กเลือกแล้วกดยืนยันด้านล่าง</div></div>
   <div class="grid g21c">
    <div class="card"><h3>ตัวกรอง</h3>
     <div class="sub" style="margin:0 0 8px"><button class="${gf === 'all' ? 'act' : ''}" onclick="S.cg='all';render()">ทุกระดับชั้น</button>${grades.map(g => `<button class="${gf === g ? 'act' : ''}" onclick="S.cg='${esc(g)}';render()">${esc(g)}</button>`).join('')}</div>
@@ -249,6 +249,12 @@ function cohortHTML() {
   <div class="grid g3 ccols">${ISSUES.map(col).join('')}</div>
   <div class="card stickbar"><div class="row"><span class="grow">เลือกแล้ว <b>${rows.filter(r => S.sel[r.st.id].on).length}</b> คน (${ISSUES.map(I => I.name + ' ' + onAll(I.k).length).join(' · ')})</span><button class="ghost" onclick="exportCohortCSV()">⬇ CSV แยกระดับชั้น</button><button class="pri" onclick="confirmCohort()">ยืนยันกลุ่ม Red Zone</button></div></div>`;
 }
+let DRAG = null;
+function dragStart(e, sid, reds) { DRAG = { sid, reds: reds.split(','), from: S.sel[sid].issue }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', sid);
+  document.querySelectorAll('.ccol').forEach(c => { const k = c.dataset.k; c.classList.add(k === DRAG.from ? 'dsrc' : DRAG.reds.includes(k) ? 'dcan' : 'dnot'); }); }
+function dragEnd() { DRAG = null; document.querySelectorAll('.ccol').forEach(c => c.classList.remove('dsrc', 'dcan', 'dnot', 'dok', 'dno')); }
+function dragOver(e, k) { if (!DRAG) return; const ok = DRAG.reds.includes(k) && k !== DRAG.from; e.currentTarget.classList.toggle('dok', ok); e.currentTarget.classList.toggle('dno', !ok && k !== DRAG.from); if (ok) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } }
+function dropTo(e, k) { e.preventDefault(); if (!DRAG) return; const d = DRAG; dragEnd(); if (!d.reds.includes(k)) { toast('ย้ายได้เฉพาะประเด็นที่นักเรียนคนนี้อยู่โซนแดง'); return; } if (k === d.from) return; S.sel[d.sid].issue = k; render(); toast('ย้ายไป ' + ISS[k].name + ' แล้ว'); }
 function colSel(k, on) { const gf = S.cg || 'all'; analyzeRound('pre').filter(r => r.sc && r.reds.length && S.sel[r.st.id] && S.sel[r.st.id].issue === k && (gf === 'all' || gradeOf(r.st.classId) === gf)).forEach(r => S.sel[r.st.id].on = on); render(); }
 function exportCohortCSV() {
   const rows = analyzeRound('pre').filter(r => r.sc && S.sel[r.st.id] && S.sel[r.st.id].on).sort((a, b) => IK.indexOf(S.sel[a.st.id].issue) - IK.indexOf(S.sel[b.st.id].issue) || gradeOf(a.st.classId).localeCompare(gradeOf(b.st.classId), 'th', { numeric: true }) || className(a.st.classId).localeCompare(className(b.st.classId), 'th') || a.st.no - b.st.no);

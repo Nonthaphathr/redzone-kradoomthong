@@ -118,3 +118,7 @@ details.card>summary{cursor:pointer}
 tr.hl td{background:#f0fdfa}
 .stickbar{position:sticky;bottom:10px;z-index:15;box-shadow:0 6px 24px rgba(0,0,0,.12);border-color:var(--pri)}
 @container (max-width:760px){.g21c{grid-template-columns:1fr}}
+.citem.drag{cursor:grab}.citem.drag:active{cursor:grabbing}.grip{color:#94a3b8;font-size:16px;flex:none;margin-right:-4px}
+.ccol{transition:box-shadow .15s,opacity .15s,outline-color .15s;outline:3px dashed transparent;outline-offset:-3px}
+.ccol.dcan{outline-color:color-mix(in srgb,var(--ic) 55%,#fff)}.ccol.dnot{opacity:.45}.ccol.dsrc{opacity:.85}
+.ccol.dok{outline-color:var(--ic);box-shadow:0 0 0 6px color-mix(in srgb,var(--ic) 18%,transparent)}
