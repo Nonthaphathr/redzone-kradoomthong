@@ -106,3 +106,15 @@ details.card>summary{cursor:pointer}
 .lgrp{margin-top:10px}.lgh{font-family:'Kanit';font-weight:500;background:#f8fafc;border-radius:8px;padding:4px 10px}
 .lwho{min-width:180px}
 @container (max-width:760px){.g21{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.st-v{font-size:24px}.lwho{min-width:0;width:100%}}
+.g21c{grid-template-columns:1.3fr 1fr}
+.ccol{border-top:5px solid var(--ic);padding-bottom:8px}.cch{display:flex;justify-content:space-between;align-items:center;gap:8px}.cch h3{margin:0;color:var(--ink)}
+.cgh{font-family:'Kanit';font-weight:500;font-size:14px;background:color-mix(in srgb,var(--ic) 10%,#fff);border-radius:8px;padding:3px 10px;margin:10px 0 4px}
+.citem{display:flex;align-items:center;gap:10px;padding:7px 6px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:8px}
+.citem:hover{background:#f8fafc}.citem.on{background:color-mix(in srgb,var(--ic) 7%,#fff)}
+.citem input{flex:none;width:18px;height:18px;accent-color:var(--ic)}
+.citem .cn{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}.citem .cn b{font-weight:500}
+.citem .cs{font-family:'Kanit';font-size:18px;color:var(--red);flex:none}.citem .cs small{font-size:11px;color:var(--mute)}
+.citem .cmv{width:auto;flex:none;font-size:12.5px;padding:2px 4px;border-radius:7px}
+tr.hl td{background:#f0fdfa}
+.stickbar{position:sticky;bottom:10px;z-index:15;box-shadow:0 6px 24px rgba(0,0,0,.12);border-color:var(--pri)}
+@container (max-width:760px){.g21c{grid-template-columns:1fr}}

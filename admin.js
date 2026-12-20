@@ -218,21 +218,43 @@ function initSel() {
   Object.values(S.cohort).forEach(c => { if (sel[c.sid]) { sel[c.sid].on = true; sel[c.sid].issue = c.issue; } });
   S.sel = sel;
 }
+const gradeOf = classId => (className(classId).split('/')[0] || '').trim();
 function cohortHTML() {
   const rows = analyzeRound('pre').filter(r => r.sc && r.reds.length);
   if (!analyzeRound('pre').some(r => r.sc)) return '<div class="card hint warn">ยังไม่มีผลการประเมินก่อน รอครูส่งผลประเมินก่อน</div>';
   if (!S.sel) initSel();
-  const cur = Object.values(S.cohort);
-  const order = rows.slice().sort((a, b) => IK.indexOf(S.sel[a.st.id].issue) - IK.indexOf(S.sel[b.st.id].issue) || a.sc[S.sel[a.st.id].issue] - b.sc[S.sel[b.st.id].issue]);
-  const nOn = k => order.filter(r => S.sel[r.st.id].on && S.sel[r.st.id].issue === k).length;
-  return `<div class="card"><h3>กลุ่ม Red Zone ที่ยืนยันแล้ว: ${cur.length} คน</h3><div class="grid g3">${ISSUES.map(I => `<div class="small"><span class="dot" style="background:${I.color}"></span><b>${I.name}</b> ${cur.filter(c => c.issue === I.k).length} คน</div>`).join('')}</div>
-   ${cur.length ? '' : '<div class="small mute">ยังไม่ได้ยืนยัน เลือกรายชื่อด้านล่างแล้วกด “ยืนยันกลุ่ม Red Zone”</div>'}</div>
-  <div class="card"><h3>รายชื่อที่เข้าเกณฑ์แดง (${rows.length} คน)</h3><div class="hint">กติกา 1 คน 1 ประเด็น: แดงประเด็นเดียว → ประเด็นนั้น · แดงหลายประเด็น → ตามที่ครูห่วงที่สุด หรือคะแนนต่ำสุด · แอดมินเปลี่ยนประเด็นได้ในตาราง</div>
-   <div class="row noprint"><label>เพดานต่อประเด็น</label><input id="cap" type="number" min="1" value="${S.cfg.cap}" style="width:80px"><button class="sm" onclick="autoPick()">เลือกอัตโนมัติ (คะแนนต่ำสุดก่อน)</button><span class="small mute">เลือกอยู่: ${ISSUES.map(I => `${I.name} ${nOn(I.k)}`).join(' · ')}</span></div>
-   <div class="tw" style="margin-top:8px"><table><tr><th></th><th>ห้อง/เลขที่</th><th>ชื่อ</th>${ISSUES.map(I => `<th class="c">${I.name}</th>`).join('')}<th>ครูห่วง</th><th>จัดเข้าประเด็น</th><th class="hide-s">เหตุผล</th></tr>
-   ${order.map(r => { const s = S.sel[r.st.id]; return `<tr><td><input type="checkbox" ${s.on ? 'checked' : ''} onchange="S.sel['${r.st.id}'].on=this.checked;render()"></td><td>${esc(className(r.st.classId))} / ${r.st.no}</td><td>${esc(r.st.name)}</td>${IK.map(k => `<td class="c">${r.sc[k]} ${chipZ(r.z[k])}</td>`).join('')}<td>${r.concern ? (r.concern === 'none' ? '-' : ISS[r.concern].name) : ''}</td>
-    <td><select onchange="S.sel['${r.st.id}'].issue=this.value;render()">${ISSUES.map(I => `<option value="${I.k}" ${s.issue === I.k ? 'selected' : ''}>${I.name}</option>`).join('')}</select></td><td class="hide-s small mute">${esc(r.reds.length > 1 && s.issue !== r.issue ? 'ปรับโดยแอดมิน' : r.why)}</td></tr>`; }).join('')}</table></div>
-   <div class="row" style="margin-top:12px"><button class="pri" onclick="confirmCohort()">ยืนยันกลุ่ม Red Zone (${order.filter(r => S.sel[r.st.id].on).length} คน)</button></div></div>`;
+  const cur = Object.values(S.cohort), gf = S.cg || 'all', only = !!S.cOnly;
+  const grades = [...new Set(S.classes.map(c => gradeOf(c.id)))].sort((a, b) => a.localeCompare(b, 'th', { numeric: true }));
+  const vis = rows.filter(r => (gf === 'all' || gradeOf(r.st.classId) === gf) && (!only || S.sel[r.st.id].on));
+  const onAll = k => rows.filter(r => S.sel[r.st.id].on && S.sel[r.st.id].issue === k);
+  const mat = grades.map(g => [g, IK.map(k => onAll(k).filter(r => gradeOf(r.st.classId) === g).length)]);
+  const item = (r, k) => { const s = S.sel[r.st.id], multi = r.reds.length > 1;
+    return `<label class="citem ${s.on ? 'on' : ''}"><input type="checkbox" ${s.on ? 'checked' : ''} onchange="S.sel['${r.st.id}'].on=this.checked;render()">
+     <span class="cn"><b>${esc(r.st.name)}</b><span class="small mute">${esc(className(r.st.classId))} เลขที่ ${r.st.no}${multi ? ' · <span class="chip r" title="แดงหลายประเด็น">แดง ' + r.reds.length + ' ประเด็น</span>' : ''}${r.concern && r.concern !== 'none' ? ' · ครูห่วง: ' + ISS[r.concern].name : ''}</span></span>
+     <span class="cs">${r.sc[k]}<small>/9</small></span>
+     ${multi ? `<select class="cmv" title="ย้ายประเด็น" onclick="event.stopPropagation()" onchange="S.sel['${r.st.id}'].issue=this.value;render()">${ISSUES.filter(I => r.reds.includes(I.k) || I.k === s.issue).map(I => `<option value="${I.k}" ${s.issue === I.k ? 'selected' : ''}>${I.name}</option>`).join('')}</select>` : ''}</label>`; };
+  const col = I => { const list = vis.filter(r => S.sel[r.st.id].issue === I.k).sort((a, b) => gradeOf(a.st.classId).localeCompare(gradeOf(b.st.classId), 'th', { numeric: true }) || a.sc[I.k] - b.sc[I.k] || a.st.no - b.st.no);
+    const byG = {}; list.forEach(r => (byG[gradeOf(r.st.classId)] = byG[gradeOf(r.st.classId)] || []).push(r));
+    const n = onAll(I.k).length, over = n > S.cfg.cap;
+    return `<div class="card ccol" style="--ic:${I.color}"><div class="cch"><h3>${I.name}</h3><span class="chip ${over ? 'r' : 'g'}">เลือก ${n}/${S.cfg.cap}</span></div><div class="small mute">ผู้ดูแล: ${esc(ownerOf(I.k))}</div>
+     <div class="row" style="margin:8px 0"><button class="sm ghost" onclick="colSel('${I.k}',true)">เลือกทั้งหมดที่เห็น</button><button class="sm ghost" onclick="colSel('${I.k}',false)">ล้าง</button></div>
+     ${list.length ? Object.entries(byG).map(([g, rs]) => `<div class="cgh">${esc(g)} <span class="mute">· เลือก ${rs.filter(r => S.sel[r.st.id].on).length}/${rs.length}</span></div>${rs.map(r => item(r, I.k)).join('')}`).join('') : '<div class="mute small" style="padding:10px 0">ไม่มีรายชื่อตามตัวกรอง</div>'}</div>`; };
+  return `<div class="card"><div class="row"><h3 class="grow" style="margin:0">กลุ่ม Red Zone ที่ยืนยันแล้ว: ${cur.length} คน</h3>${ISSUES.map(I => `<span class="pill" style="--pc:${I.color}">${I.name} ${cur.filter(c => c.issue === I.k).length}</span>`).join(' ')}</div>
+   <div class="hint" style="margin-bottom:0">กติกา 1 คน 1 ประเด็น: ระบบจัดเข้าคอลัมน์ให้แล้ว นักเรียนที่แดงหลายประเด็นย้ายคอลัมน์ได้จากช่องเลือกท้ายชื่อ · ติ๊กเลือกแล้วกดยืนยันด้านล่าง</div></div>
+  <div class="grid g21c">
+   <div class="card"><h3>ตัวกรอง</h3>
+    <div class="sub" style="margin:0 0 8px"><button class="${gf === 'all' ? 'act' : ''}" onclick="S.cg='all';render()">ทุกระดับชั้น</button>${grades.map(g => `<button class="${gf === g ? 'act' : ''}" onclick="S.cg='${esc(g)}';render()">${esc(g)}</button>`).join('')}</div>
+    <div class="row"><label class="row"><input type="checkbox" ${only ? 'checked' : ''} onchange="S.cOnly=this.checked;render()"> แสดงเฉพาะที่เลือกแล้ว</label><span class="grow"></span><label>เพดานต่อประเด็น</label><input id="cap" type="number" min="1" value="${S.cfg.cap}" style="width:70px"><button class="sm" onclick="autoPick()">เลือกอัตโนมัติ (คะแนนต่ำสุดก่อน)</button></div></div>
+   <div class="card"><h3>ที่เลือก แยกระดับชั้น</h3><div class="tw"><table><tr><th>ชั้น</th>${ISSUES.map(I => `<th class="c">${I.name}</th>`).join('')}<th class="c">รวม</th></tr>${mat.map(([g, v]) => `<tr class="${gf === g ? 'hl' : ''}"><td>${esc(g)}</td>${v.map((x, i) => `<td class="c">${x ? `<span class="pill" style="--pc:${ISSUES[i].color}">${x}</span>` : '<span class="mute">–</span>'}</td>`).join('')}<td class="c"><b>${v.reduce((a, b) => a + b, 0)}</b></td></tr>`).join('')}</table></div></div></div>
+  <div class="grid g3 ccols">${ISSUES.map(col).join('')}</div>
+  <div class="card stickbar"><div class="row"><span class="grow">เลือกแล้ว <b>${rows.filter(r => S.sel[r.st.id].on).length}</b> คน (${ISSUES.map(I => I.name + ' ' + onAll(I.k).length).join(' · ')})</span><button class="ghost" onclick="exportCohortCSV()">⬇ CSV แยกระดับชั้น</button><button class="pri" onclick="confirmCohort()">ยืนยันกลุ่ม Red Zone</button></div></div>`;
+}
+function colSel(k, on) { const gf = S.cg || 'all'; analyzeRound('pre').filter(r => r.sc && r.reds.length && S.sel[r.st.id] && S.sel[r.st.id].issue === k && (gf === 'all' || gradeOf(r.st.classId) === gf)).forEach(r => S.sel[r.st.id].on = on); render(); }
+function exportCohortCSV() {
+  const rows = analyzeRound('pre').filter(r => r.sc && S.sel[r.st.id] && S.sel[r.st.id].on).sort((a, b) => IK.indexOf(S.sel[a.st.id].issue) - IK.indexOf(S.sel[b.st.id].issue) || gradeOf(a.st.classId).localeCompare(gradeOf(b.st.classId), 'th', { numeric: true }) || className(a.st.classId).localeCompare(className(b.st.classId), 'th') || a.st.no - b.st.no);
+  const out = [['ประเด็น', 'ระดับชั้น', 'ห้อง', 'เลขที่', 'ชื่อ', 'คะแนนประเด็น (0-9)', 'ผู้ดูแลประเด็น']];
+  rows.forEach(r => { const k = S.sel[r.st.id].issue; out.push([ISS[k].name, gradeOf(r.st.classId), className(r.st.classId), r.st.no, r.st.name, r.sc[k], ownerOf(k)]); });
+  download('redzone-cohort-' + S.fy + '.csv', toCSV(out), 'text/csv;charset=utf-8');
 }
 function autoPick() { S.cfg.cap = +$('#cap').value || 10; D.set('settings/main', { cap: S.cfg.cap }); initSel(); Object.values(S.sel).forEach(s => s.on = false); const rows = analyzeRound('pre').filter(r => r.sc && r.reds.length); IK.forEach(k => rows.filter(r => S.sel[r.st.id].issue === k).sort((a, b) => a.sc[k] - b.sc[k]).slice(0, S.cfg.cap).forEach(r => S.sel[r.st.id].on = true)); render(); }
 function confirmCohort() {
