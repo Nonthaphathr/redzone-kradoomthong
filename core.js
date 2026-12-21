@@ -115,7 +115,6 @@ const monthLabel = m => m === 'final' ? 'สรุปปลายทาง' : TH
 const DEF = {
   schoolName: 'โรงเรียนกระดุมทองวิทยา', appTitle: 'ระบบวิเคราะห์และติดตาม Redzone', fy: 2570, years: [2570],
   cut: { red: 3, yellow: 6 },      // ผลรวม 0-9 ต่อประเด็น: แดง ≤ red, เหลือง ≤ yellow, นอกนั้นเขียว
-  gain: 2,                         // คะแนนที่ต้องเพิ่มอย่างน้อยจึงนับว่าขยับ
   need: 50,                        // นักเรียนต้องผ่าน KPI ของประเด็นตนเองอย่างน้อยกี่ % (50 = อย่างน้อยครึ่งหนึ่ง)
   cap: 10,                         // จำนวนกลุ่มแดงสูงสุดต่อประเด็น (ใช้ตอนเลือกอัตโนมัติ)
   owners: { a: 'ครูเดชา วงศ์เจริญ · ครูยุพา ทองคำ', b: 'ครูนนทพัทธ์ หิรัญเรือง', c: 'ครูอาจหาญ วิริยโกศล' },
@@ -275,7 +274,7 @@ function judge() {
     const post = sums(S.ratings['post_' + st.id]); const po = post ? post[k] : null;
     const kp = kpiOf(st.id);
     const zPre = pre == null ? null : zoneOf(pre, cut), zPost = po == null ? null : zoneOf(po, cut);
-    const moved = zPre && zPost ? ZR[zPost] > ZR[zPre] && po - pre >= cfg.gain : null;
+    const moved = zPre && zPost ? ZR[zPost] > ZR[zPre] : null;   // ขยับ = โซนดีขึ้นอย่างน้อย 1 ขั้น (เลิกเงื่อนไขคะแนนเพิ่มแล้ว)
     const declined = zPre && zPost ? ZR[zPost] < ZR[zPre] : null;
     const confirmed = moved && kp ? kp.ok : null;
     let status = 'wait';

@@ -341,7 +341,7 @@ function resultHTML() {
   <div class="card"><h3>เปรียบเทียบการเปลี่ยนแปลงเฉลี่ย (คะแนนครู เพิ่ม/ลดต่อประเด็น)</h3><div class="row"><span class="chip r">กลุ่ม Red Zone ${avg(mine)} คะแนน (n=${mine.length})</span><span class="chip n">นักเรียนกลุ่มอื่น ${avg(others)} คะแนน (n=${others.length})</span></div><p class="small mute">กลุ่มที่เริ่มจากคะแนนต่ำมักเพิ่มขึ้นเองบางส่วนตอนวัดซ้ำ (ถดถอยสู่ค่าเฉลี่ย) จึงควรอ่านตัวเลขนี้คู่กับกลุ่มเปรียบเทียบและเรื่องเล่ารายกรณี</p></div>
   <div class="card"><h3>ผลรายคน</h3><div class="tw"><table><tr><th>นักเรียน</th><th>ประเด็น</th><th class="c">ก่อน</th><th class="c">หลัง</th><th class="c">+/-</th><th class="c">KPI ของประเด็น</th><th>สถานะ</th></tr>
   ${J.map(j => `<tr><td>${esc(j.c.name)}<div class="small mute">${esc(className(j.c.classId))}/${j.c.no}</div></td><td>${ISS[j.k].name}</td><td class="c">${j.pre} ${chipZ(j.zPre)}</td><td class="c">${j.po == null ? '-' : j.po + ' ' + (chipZ(j.zPost))}</td><td class="c">${j.gain == null ? '-' : (j.gain > 0 ? '+' : '') + j.gain}</td><td class="c">${kpiCell(j.kp)}</td><td><span class="chip ${STATUS[j.status][1]}">${STATUS[j.status][0]}</span></td></tr>`).join('')}</table></div>
-  <p class="small mute">เกณฑ์: ขยับ = ข้ามโซนขึ้นและคะแนนเพิ่มอย่างน้อย ${cfg.gain} · ยืนยัน = ผ่าน KPI ของประเด็นตนเองอย่างน้อย ${cfg.need == null ? 50 : cfg.need}% (ตัดสินผ่าน/ไม่ผ่านจากเครื่องมือเดิมใน DE ปรับได้ใน ตั้งค่า)</p></div>
+  <p class="small mute">เกณฑ์: ขยับ = โซนดีขึ้นอย่างน้อย 1 ขั้น · ยืนยัน = ผ่าน KPI ของประเด็นตนเองอย่างน้อย ${cfg.need == null ? 50 : cfg.need}% (ตัดสินผ่าน/ไม่ผ่านจากเครื่องมือเดิมใน DE ปรับได้ใน ตั้งค่า)</p></div>
   <div class="card"><h3>ข้อความสรุปสำหรับนำเสนอ (DE ปลายน้ำ)</h3><pre style="white-space:pre-wrap;font-family:inherit;margin:0" class="small">${esc(text)}</pre><div class="row noprint" style="margin-top:8px"><button class="sm" onclick="navigator.clipboard&&navigator.clipboard.writeText(window._sumText).then(()=>toast('คัดลอกแล้ว'))">คัดลอก</button><button class="sm ghost" onclick="exportResultCSV()">⬇ ส่งออกผลรายคน (CSV)</button><button class="sm ghost" onclick="print()">🖨 พิมพ์</button></div></div>`;
 }
 function exportResultCSV() {
@@ -386,7 +386,7 @@ function paramsHTML() {
   return `<div class="card"><h3>ปีงบประมาณ</h3><div class="row"><label>ปีที่ใช้งาน</label><select onchange="setFY(this.value)">${c.years.map(y => `<option ${y == S.fy ? 'selected' : ''}>${y}</option>`).join('')}</select><input id="newfy" type="number" placeholder="เพิ่มปี เช่น 2571" style="width:150px"><button class="sm" onclick="addFY()">+ เพิ่มปีงบประมาณ</button></div><p class="small mute">ข้อมูลทะเบียน การประเมิน และลิงก์ แยกตามปีงบประมาณ ปีเก่ายังเปิดดูและส่งออกได้</p></div>
   <div class="card"><h3>เกณฑ์และการตัดสิน</h3><div class="grid g4">
    <div><label>แดง ถึงคะแนน (0-9)</label><input id="p-red" type="number" value="${c.cut.red}"></div><div><label>เหลือง ถึงคะแนน</label><input id="p-yel" type="number" value="${c.cut.yellow}"></div>
-   <div><label>เพดานกลุ่มแดงต่อประเด็น</label><input id="p-cap" type="number" value="${c.cap}"></div><div><label>คะแนนที่ต้องเพิ่มจึงนับว่าขยับ</label><input id="p-gain" type="number" value="${c.gain}"></div>
+   <div><label>เพดานกลุ่มแดงต่อประเด็น</label><input id="p-cap" type="number" value="${c.cap}"></div>
    <div><label>ต้องผ่าน KPI ของประเด็นอย่างน้อย (%)</label><input id="p-need" type="number" min="1" max="100" value="${c.need == null ? 50 : c.need}"></div></div></div>
   <div class="card"><h3>ผู้รับผิดชอบประเด็น</h3><div class="grid g3">${ISSUES.map(I => `<div><label>${I.name}</label><input id="p-own-${I.k}" value="${esc(ownerOf(I.k))}"></div>`).join('')}</div><div style="margin-top:12px"><button class="pri" onclick="saveParams()">บันทึกการตั้งค่า</button></div></div>`;
 }
@@ -394,9 +394,9 @@ async function addFY() { const y = +$('#newfy').value; if (!(y > 2500 && y < 270
 async function saveParams() {
   const v = id => +$('#' + id).value, red = v('p-red'), yel = v('p-yel');
   if (!(red >= 0 && yel > red && yel <= 8)) { toast('เกณฑ์สีไม่ถูกต้อง'); return; }
-  Object.assign(S.cfg, { cut: { red, yellow: yel }, cap: v('p-cap') || 10, gain: v('p-gain'), need: Math.min(100, Math.max(1, v('p-need') || 50)) });
+  Object.assign(S.cfg, { cut: { red, yellow: yel }, cap: v('p-cap') || 10, need: Math.min(100, Math.max(1, v('p-need') || 50)) });
   IK.forEach(k => S.cfg.owners[k] = $('#p-own-' + k).value.trim());
-  await D.set('settings/main', { cut: S.cfg.cut, cap: S.cfg.cap, gain: S.cfg.gain, need: S.cfg.need, owners: S.cfg.owners, fy: S.fy }); S.sel = null; render(); toast('บันทึกการตั้งค่าแล้ว');
+  await D.set('settings/main', { cut: S.cfg.cut, cap: S.cfg.cap, need: S.cfg.need, owners: S.cfg.owners, fy: S.fy }); S.sel = null; render(); toast('บันทึกการตั้งค่าแล้ว');
 }
 
 function rosterHTML() {
