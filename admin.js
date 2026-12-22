@@ -348,7 +348,7 @@ function s2HTML() {
      <div class="tw"><table><tr><th>นักเรียน</th><th class="c">ก่อน</th>${MONTHS.map(m => `<th class="c">${monthLabel(m)}</th>`).join('')}<th class="c">ร่วมกิจกรรม</th><th class="hide-s">สิ่งที่ทำล่าสุด</th></tr>
      ${cs.map(c => { const ls = Object.values(S.logs).filter(l => l.sid === c.sid).sort((a, b) => b.at - a.at); return `<tr><td>${esc(c.name)}<div class="small mute">${esc(className(c.classId))}/${c.no}</div></td><td class="c">${c.pre[c.issue]} ${chipZ(c.zPre)}</td>
       ${MONTHS.map(m => { const l = S.logs[m + '_' + c.sid]; if (!l) return '<td class="c mute">-</td>'; const p = l.k.filter(x => x === 1).length, ok = l.k.length && 100 * p / l.k.length >= (S.cfg.need == null ? 50 : S.cfg.need), miss = l.k.filter(x => x == null).length; return `<td class="c"><span class="chip ${ok ? 'g' : 'r'}" title="${esc(l.action || '')}">${p}/${l.k.length}</span>${miss ? `<div class="small mute">ว่าง ${miss}</div>` : ''}</td>`; }).join('')}<td class="c small">${partText(c.sid)}</td><td class="hide-s small">${esc(ls[0] ? ls[0].action : '')}</td></tr>`; }).join('')}</table></div></div>`;
-  }).join('') + '<p class="small mute">ตัวเลขในช่องเดือน = จำนวน KPI ที่ผ่าน/ทั้งหมดของประเด็นนั้น ตัดสินจากคะแนนในเครื่องมือเดิมของ DE <span class="chip g">ผ่านตามเกณฑ์</span> <span class="chip r">ยังไม่ผ่าน</span> (เกณฑ์ผ่านรายคน: ผ่านอย่างน้อย ${S.cfg.need == null ? 50 : S.cfg.need}% ของ KPI ในประเด็น) · “ร่วมกิจกรรม” นับจากแบบสังเกต</p>';
+  }).join('') + '<p class="small mute">ตัวเลขในช่องเดือน = จำนวน KPI ที่ผ่าน/ทั้งหมดของประเด็นนั้น ตัดสินจากคะแนนในเครื่องมือเดิมของ DE <span class="chip g">ผ่านตามเกณฑ์</span> <span class="chip r">ยังไม่ผ่าน</span> (เกณฑ์ผ่านรายคน: ผ่านอย่างน้อย ' + (S.cfg.need == null ? 50 : S.cfg.need) + '% ของ KPI ในประเด็น) · “ร่วมกิจกรรม” นับจากแบบสังเกต</p>';
 }
 function kpiGroupHTML() {
   const G = kpiGroup();
@@ -611,7 +611,13 @@ function demoV(k, mi, rnd) {   // ค่าดิบตัวอย่างจ�
   if (k === 'c') { v.k131 = { t0: { x: r(3) + mi * 2 } }; v.k132 = { t0: { d: 4, k: Math.min(4, 1 + r(2) + mi) } }; }
   return { k: kpiPasses(k, v, { volH: 0 }), v };
 }
-async function seedDemo(level) { let NAMEI = 0;
+async function seedDemo(level) {
+  if (!DEMO) return;
+  const old = [];   // ล้างข้อมูลตัวอย่างชุดเก่าก่อน ไม่ให้ผลจากรุ่นก่อนค้างปนกับชุดใหม่
+  for (const col of COLS) (await D.list(P(col))).forEach(d => old.push({ op: 'del', p: P(col) + '/' + d.id }));
+  if (old.length) await D.batch(old);
+  S.cohort = {}; S.logs = {}; S.ratings = {}; S.links = []; S.obs = []; S.sel = null;
+  let NAMEI = 0;
   let seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
   const names = ['สมชาย', 'สมหญิง', 'ธนากร', 'พิมพ์ใจ', 'ภูมิพัฒน์', 'ชลธิชา', 'วีรภัทร', 'อรปรียา', 'กิตติพงษ์', 'นิภาพร', 'ปรเมศวร์', 'ศิริพร', 'เอกชัย', 'รัตนาภรณ์', 'ณัฐวุฒิ', 'กมลชนก', 'อนุชา', 'สุพัตรา', 'จักรกฤษณ์', 'มณีรัตน์'];
   const cls = [['ม.1/1', 22], ['ม.2/1', 20], ['ม.3/1', 21], ['ม.4/1', 20], ['ม.5/1', 18], ['ม.6/1', 19]], ops = [];
