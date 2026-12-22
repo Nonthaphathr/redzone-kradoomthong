@@ -16,6 +16,7 @@ async function bootTeacher() {
     if (T.link.teacher && !T.link.grade) T.name = T.link.teacher;
     await teacherReload();
     if (T.link.type === 'mon') T.month = T.link.month || MONTHS[1];
+    const sp = qs.get('s'); if (sp && (T.link.roster || []).some(x => x.sid === sp)) { T.open = sp; T.jump = sp; }
   } catch (e) { T.err = 'อ่านลิงก์ไม่สำเร็จ: ' + (e.code || e.message); }
 }
 async function teacherReload() {

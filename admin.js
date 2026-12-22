@@ -16,6 +16,7 @@ async function boot() {
   window._rendered = true; applyHash();
   if (DEMO && qs.get('seed') && !S.students.length) await seedDemo(+qs.get('seed'));
   render();
+  if (T.jump) { const id = 'c-' + T.jump; T.jump = null; setTimeout(() => { const e = document.getElementById(id); e && e.scrollIntoView({ block: 'start' }); }, 80); }
 }
 function applyHash() { const [t, s] = location.hash.slice(1).split('/'); if (t && ['home', 's1', 's2', 's3', 'set'].includes(t)) { S.tab = t; if (s) S.subs[t] = s; } if (qs.has('phone')) document.body.classList.add('phone'); if (qs.get('user')) S.asUser = true; }
 
@@ -205,13 +206,42 @@ function linksList(types) {
   const groups = {}; ls.forEach(l => { const k = l.className || (l.grade ? 'ระดับชั้น ' + l.grade : '') || (ISS[l.issue] || {}).name || '-'; (groups[k] = groups[k] || []).push(l); });
   const keys = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'th'));
   const nd = dupGroups().filter(a => types.includes(a[0].type)).reduce((x, a) => x + a.length - 1, 0);
-  return (nd ? `<div class="card hint warn">พบลิงก์ซ้ำ ${nd} ลิงก์ (ครู ห้อง และช่วงเลขที่เดียวกัน) <button class="sm" onclick="dupLinksUI()">🧹 ล้างลิงก์ซ้ำ</button></div>` : '') + `<div class="card"><div class="row"><h3 class="grow" style="margin:0">ลิงก์ที่ออกแล้ว (${ls.length})</h3>${types.length === 1 ? `<button class="sm" onclick="copyAllLinks('${types[0]}')">📋 คัดลอกข้อความส่งครูทั้งหมด</button>` : ''}</div>
+  return (nd ? `<div class="card hint warn">พบลิงก์ซ้ำ ${nd} ลิงก์ (ครู ห้อง และช่วงเลขที่เดียวกัน) <button class="sm" onclick="dupLinksUI()">🧹 ล้างลิงก์ซ้ำ</button></div>` : '') + `<div class="card"><div class="row"><h3 class="grow" style="margin:0">ลิงก์ที่ออกแล้ว (${ls.length})</h3>${types.length === 1 ? `<button class="sm" onclick="copyAllLinks('${types[0]}')">📋 คัดลอกข้อความส่งครูทั้งหมด</button><button class="sm" onclick="qrSheets('${types[0]}')">🖨️ ใบ QR รายห้อง</button>` : ''}</div>
    ${keys.map(k => `<div class="lgrp"><div class="lgh">${esc(k)}</div>${groups[k].sort((a, b) => (a.from || 0) - (b.from || 0)).map(l => { const [d, n] = linkProgress(l); return `<div class="linkrow"><div class="lwho">${l.teacher ? `<b>${esc(tShort(l.teacher))}</b>` : `<b>${esc(l.label || ROUND_NAME[l.type])}</b>`}<div class="small mute">${ROUND_NAME[l.type]}${l.grade ? ' · นักเรียน Red Zone ทั้งระดับชั้น' : l.from || l.to ? ' · เลขที่ ' + (l.from || 1) + '–' + (l.to || 'สุดท้าย') : ' · ทั้งห้อง'}${l.month ? ' · ' + monthLabel(l.month) : ''}</div></div>
     <div class="grow" style="min-width:160px"><div class="pbar"><i style="width:${pct(d, n)}%"></i></div><span class="small mute">${d}/${n} คน</span></div>
     <div class="row"><button class="sm" onclick="copyLink('${l.id}')">คัดลอก</button><button class="sm ghost" onclick="window.open(linkURL(S.links.find(x=>x.id==='${l.id}')),'_blank')">เปิด</button><button class="sm ghost" onclick="qrLink('${l.id}')">QR</button>${l.type === 'mon' ? `<button class="sm ghost" onclick="window.open(linkURL(S.links.find(x=>x.id==='${l.id}'))+'&view=print','_blank')">🖨️ แบบกระดาษ</button>` : ''}<button class="sm dng" onclick="delLink('${l.id}')">ลบ</button></div></div>`; }).join('')}</div>`).join('')}</div>`;
 }
 function copyLink(id) { const l = S.links.find(x => x.id === id); copyPreview('ตัวอย่างข้อความ · ' + linkTitle(l), `${l.teacher ? tShort(l.teacher) : (l.label || 'ครูประจำชั้น')} · ${linkTitle(l)} (${(l.roster || []).length} คน)\n${linkURL(l)}`, 'คัดลอกลิงก์แล้ว'); }
 function qrLink(id) { const u = linkURL(S.links.find(l => l.id === id)); modal('<div id="qrbox" style="display:grid;place-items:center;padding:10px"></div><p class="small mute" style="word-break:break-all">' + esc(u) + '</p>'); if (window.QRCode) new QRCode($('#qrbox'), { text: u, width: 240, height: 240 }); else $('#qrbox').textContent = 'โหลดตัวสร้าง QR ไม่สำเร็จ'; }
+/* ---------- ใบ QR รายห้อง: 1 ห้อง 1 แผ่น แยกรายคน สแกนแล้วเปิดแบบกรอกของนักเรียนคนนั้น ---------- */
+function qrGroups(type) {
+  const skip = new Set(dupPlan().del.map(l => l.id)), G = {}, seen = new Set();
+  S.links.filter(l => l.type === type && !skip.has(l.id)).forEach(l => (l.roster || []).forEach(s => {
+    const key = l.grade || s.classId || l.classId; if (seen.has(key + '|' + s.sid)) return; seen.add(key + '|' + s.sid);
+    const title = l.grade ? 'ระดับชั้น ' + l.grade : (s.classId ? className(s.classId) : l.className || l.label);
+    (G[key] = G[key] || { title, classId: l.grade ? '' : s.classId, grade: l.grade || '', list: [] }).list.push({ s, url: linkURL(l) + '&s=' + encodeURIComponent(s.sid) });
+  }));
+  return Object.values(G).sort((a, b) => a.title.localeCompare(b.title, 'th', { numeric: true })).map(g => (g.list.sort((a, b) => a.s.no - b.s.no), g));
+}
+function qrSheets(type) {
+  if (!window.QRCode) { toast('โหลดตัวสร้าง QR ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วรีเฟรชหน้า'); return; }
+  const groups = qrGroups(type); if (!groups.length) { toast('ยังไม่มีลิงก์ของรอบนี้ ออกลิงก์ก่อน'); return; }
+  closeQR();
+  const pages = [];
+  groups.forEach(g => { for (let i = 0; i < g.list.length; i += 35) pages.push(Object.assign({}, g, { list: g.list.slice(i, i + 35), part: g.list.length > 35 ? ' (แผ่น ' + (i / 35 + 1) + ')' : '' })); });
+  const urls = [];
+  const html = pages.map(g => { const n = g.list.length, cols = n <= 24 ? 4 : 5, rows = Math.max(6, Math.ceil(n / cols)), h = 252 / rows, size = Math.min(h - 12, 194 / cols - 8);
+    const tch = g.grade ? '' : hrText(S.classes.find(c => c.id === g.classId) || {});
+    return `<section class="qrpage"><header><h2>${esc(g.title)}${g.part} · ${esc(ROUND_NAME[type])}</h2><div>${esc(S.cfg.schoolName)} · ปีงบประมาณ ${S.fy}${tch ? ' · ครูประจำชั้น: ' + esc(tch) : ''} · ${n} คน</div><div>สแกน QR ของนักเรียนคนที่ต้องการ แล้วกรอกข้อมูลในมือถือ</div></header>
+    <div class="qrgrid" style="grid-template-columns:repeat(${cols},1fr);grid-auto-rows:${h.toFixed(1)}mm">${g.list.map(x => { urls.push(x.url); return `<div class="qrcell"><div class="qrimg" style="width:${size.toFixed(1)}mm;height:${size.toFixed(1)}mm"></div><div class="qrname"><b>${x.s.no}.</b> ${esc(x.s.name)}${g.grade && x.s.cls ? `<br><small>${esc(x.s.cls)} เลขที่ ${x.s.cno || '-'}</small>` : ''}</div></div>`; }).join('')}</div>
+    <footer>ใบนี้มีลิงก์สำหรับกรอกข้อมูลนักเรียน เก็บไว้กับครูผู้รับผิดชอบเท่านั้น</footer></section>`; }).join('');
+  const box = document.createElement('div'); box.id = 'qrprint';
+  box.innerHTML = `<div class="qrbar noprint"><b class="grow">ใบ QR ${esc(ROUND_NAME[type])} · ${pages.length} แผ่น</b><button class="pri" onclick="print()">🖨️ พิมพ์ / บันทึก PDF</button><button onclick="closeQR()">ปิด</button></div>${html}`;
+  document.body.appendChild(box); document.body.classList.add('qrmode');
+  box.querySelectorAll('.qrimg').forEach((e, i) => new QRCode(e, { text: urls[i], width: 320, height: 320, correctLevel: QRCode.CorrectLevel.M }));
+  box.scrollTop = 0;
+}
+function closeQR() { const b = $('#qrprint'); b && b.remove(); document.body.classList.remove('qrmode'); }
 function delLink(id) { ask('ลบลิงก์นี้? ครูจะเปิดลิงก์เดิมไม่ได้อีก (ข้อมูลที่บันทึกไว้แล้วยังอยู่)', async () => { await D.del(P('links') + '/' + id); S.links = S.links.filter(l => l.id !== id); render(); toast('ลบลิงก์แล้ว'); }, 'ลบลิงก์'); }
 
 /* ---------- ขั้น 1 ---------- */

@@ -195,3 +195,17 @@ label.cgh .gchk{width:18px;height:18px;flex:none;accent-color:var(--ic,#0f766e)}
 .rzc b{color:var(--pc)}
 .rzc small{background:var(--pc);color:#fff;border-radius:999px;padding:0 7px;font-size:12px}
 @media(max-width:700px){.rzrow{grid-template-columns:1fr}}
+
+/* ใบ QR รายห้อง */
+#qrprint{position:fixed;inset:0;z-index:80;background:#64748b;overflow:auto;padding:0 0 20px}
+.qrbar{position:sticky;top:0;display:flex;gap:10px;align-items:center;background:#fff;padding:10px 16px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.qrpage{width:210mm;height:296mm;margin:14px auto;background:#fff;padding:8mm;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;color:#000}
+.qrpage header{text-align:center;height:22mm;font-size:11pt;line-height:1.35}
+.qrpage h2{margin:0;font-size:16pt}
+.qrgrid{display:grid;gap:0;align-content:start;flex:1}
+.qrcell{border:1px dashed #94a3b8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1mm;padding:1mm;overflow:hidden;text-align:center}
+.qrimg img,.qrimg canvas{width:100%!important;height:100%!important}
+.qrname{font-size:8.5pt;line-height:1.2;max-width:100%}
+.qrpage footer{font-size:8pt;text-align:center;color:#475569;height:4mm}
+@media(max-width:820px){.qrpage{zoom:.45}}
+@media print{body.qrmode>*:not(#qrprint){display:none!important}body.qrmode{background:#fff}#qrprint{position:static;background:#fff;overflow:visible;padding:0}.qrpage{margin:0;zoom:1;page-break-after:always;break-after:page}.qrpage:last-child{page-break-after:auto;break-after:auto}}

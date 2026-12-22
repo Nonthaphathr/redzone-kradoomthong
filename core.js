@@ -108,9 +108,9 @@ function obsCtx(obs, sid, month) {
 const kpiPasses = (issue, v, ctx) => ISS[issue].kpis.map(q => kpiPass(q.code, (v || {})[kk(q.code)], ctx));   // ต่อ KPI: 1 ผ่าน / 0 ไม่ผ่าน / null
 const ROUND_NAME = { pre: 'ประเมินก่อน (คัดกรอง)', mid: 'ตรวจกลางทาง', post: 'ประเมินหลังกิจกรรม', mon: 'บันทึกติดตามรายเดือน' };
 const ZN = { g: 'เขียว', y: 'เหลือง', r: 'แดง' }, ZR = { r: 0, y: 1, g: 2 };
-const MONTHS = ['2026-12', '2027-01', '2027-02', '2027-03', 'final'];
+const MONTHS = ['2026-12', '2027-01', '2027-02', 'final'];   // มี.ค. คือรอบสรุปปลายทาง
 const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-const monthLabel = m => m === 'final' ? 'สรุปปลายทาง' : TH_M[+m.slice(5) - 1] + ' ' + (+m.slice(0, 4) + 543);
+const monthLabel = m => m === 'final' ? 'สรุปปลายทาง (มี.ค.)' : TH_M[+m.slice(5) - 1] + ' ' + (+m.slice(0, 4) + 543);
 
 const DEF = {
   schoolName: 'โรงเรียนกระดุมทองวิทยา', appTitle: 'ระบบวิเคราะห์และติดตาม Redzone', fy: 2570, years: [2570],
