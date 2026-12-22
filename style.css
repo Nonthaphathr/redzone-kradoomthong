@@ -181,3 +181,17 @@ tr.hl td{background:#f0fdfa}
 /* ติ๊กทั้งชั้น */
 label.cgh{display:flex;align-items:center;gap:8px;cursor:pointer}
 label.cgh .gchk{width:18px;height:18px;flex:none;accent-color:var(--ic,#0f766e)}
+
+/* สรุป Red Zone แยกประเด็นและห้อง */
+.rzsum{margin-top:14px;border-top:1px dashed #e2e8f0;padding-top:12px}
+.rzrow{display:grid;grid-template-columns:170px 1fr;gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid #f1f5f9}
+.rzrow:last-child{border-bottom:0}
+.rzh{display:flex;flex-direction:column;border-left:4px solid var(--pc);padding-left:10px}
+.rzh b{color:var(--pc);font-family:'Kanit';font-weight:600}
+.rzh span{font-size:14px}
+.rzcs{display:flex;flex-wrap:wrap;gap:6px}
+.rzc{border:1.5px solid color-mix(in srgb,var(--pc) 35%,#fff);background:color-mix(in srgb,var(--pc) 8%,#fff);border-radius:999px;padding:4px 12px;font-size:14px;cursor:pointer;display:inline-flex;gap:6px;align-items:baseline}
+.rzc:hover{background:color-mix(in srgb,var(--pc) 18%,#fff)}
+.rzc b{color:var(--pc)}
+.rzc small{background:var(--pc);color:#fff;border-radius:999px;padding:0 7px;font-size:12px}
+@media(max-width:700px){.rzrow{grid-template-columns:1fr}}

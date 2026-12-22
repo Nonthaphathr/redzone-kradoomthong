@@ -271,6 +271,14 @@ function initSel() {
   S.sel = sel;
 }
 const gradeOf = classId => (className(classId).split('/')[0] || '').trim();
+function redByClassHTML(rows) {   // สรุป: แต่ละประเด็น Red Zone มีนักเรียนห้องไหน กี่คน (ตามคอลัมน์ที่จัด) และเลือกแล้วกี่คน
+  const cls = S.classes.slice().sort((a, b) => a.name.localeCompare(b.name, 'th', { numeric: true }));
+  const body = ISSUES.map(I => { const rs = rows.filter(r => S.sel[r.st.id].issue === I.k), red = rows.filter(r => r.reds.includes(I.k)).length;
+    const chips = cls.map(c => { const a = rs.filter(r => r.st.classId === c.id); if (!a.length) return ''; const on = a.filter(r => S.sel[r.st.id].on).length;
+      return `<button class="rzc" style="--pc:${I.color}" title="กรองระดับชั้น ${esc(gradeOf(c.id))}" onclick="S.cg='${esc(gradeOf(c.id))}';render()"><b>${esc(c.name)}</b> ${a.length} คน${on ? `<small>เลือก ${on}</small>` : ''}</button>`; }).join('');
+    return `<div class="rzrow"><div class="rzh" style="--pc:${I.color}"><b>${I.name}</b><span>${rs.length} คน · ${new Set(rs.map(r => r.st.classId)).size} ห้อง</span>${red > rs.length ? `<small class="mute">แดงทั้งหมด ${red} คน (บางคนอยู่ประเด็นอื่น)</small>` : ''}</div><div class="rzcs">${chips || '<span class="mute small">ไม่มี</span>'}</div></div>`; }).join('');
+  return `<div class="rzsum"><div class="row" style="margin-bottom:6px"><b class="grow">นักเรียน Red Zone แยกประเด็นและห้อง</b><span class="small mute">รวม ${rows.length} คน · กดชื่อห้องเพื่อกรองระดับชั้น</span></div>${body}</div>`;
+}
 function cohortHTML() {
   const rows = analyzeRound('pre').filter(r => r.sc && r.reds.length);
   if (!analyzeRound('pre').some(r => r.sc)) return '<div class="card hint warn">ยังไม่มีผลการประเมินก่อน รอครูส่งผลประเมินก่อน</div>';
@@ -296,7 +304,7 @@ function cohortHTML() {
   <div class="grid g21c">
    <div class="card"><h3>ตัวกรอง</h3>
     <div class="sub" style="margin:0 0 8px"><button class="${gf === 'all' ? 'act' : ''}" onclick="S.cg='all';render()">ทุกระดับชั้น</button>${grades.map(g => `<button class="${gf === g ? 'act' : ''}" onclick="S.cg='${esc(g)}';render()">${esc(g)}</button>`).join('')}</div>
-    <div class="row"><label class="row"><input type="checkbox" ${only ? 'checked' : ''} onchange="S.cOnly=this.checked;render()"> แสดงเฉพาะที่เลือกแล้ว</label><span class="grow"></span><label>เพดานต่อประเด็น</label><input id="cap" type="number" min="1" value="${S.cfg.cap}" style="width:70px"><button class="sm" onclick="autoPick()">เลือกอัตโนมัติ (คะแนนต่ำสุดก่อน)</button></div></div>
+    <div class="row"><label class="row"><input type="checkbox" ${only ? 'checked' : ''} onchange="S.cOnly=this.checked;render()"> แสดงเฉพาะที่เลือกแล้ว</label><span class="grow"></span><label>เพดานต่อประเด็น</label><input id="cap" type="number" min="1" value="${S.cfg.cap}" style="width:70px"><button class="sm" onclick="autoPick()">เลือกอัตโนมัติ (คะแนนต่ำสุดก่อน)</button></div>${redByClassHTML(rows)}</div>
    <div class="card"><h3>ที่เลือก แยกระดับชั้น</h3><div class="tw"><table><tr><th>ชั้น</th>${ISSUES.map(I => `<th class="c">${I.name}</th>`).join('')}<th class="c">รวม</th></tr>${mat.map(([g, v]) => `<tr class="${gf === g ? 'hl' : ''}"><td>${esc(g)}</td>${v.map((x, i) => `<td class="c">${x ? `<span class="pill" style="--pc:${ISSUES[i].color}">${x}</span>` : '<span class="mute">–</span>'}</td>`).join('')}<td class="c"><b>${v.reduce((a, b) => a + b, 0)}</b></td></tr>`).join('')}</table></div></div></div>
   <div class="grid g3 ccols">${ISSUES.map(col).join('')}</div>
   <div class="card stickbar"><div class="row"><span class="grow">เลือกแล้ว <b>${rows.filter(r => S.sel[r.st.id].on).length}</b> คน (${ISSUES.map(I => I.name + ' ' + onAll(I.k).length).join(' · ')})</span><button class="ghost" onclick="exportCohortCSV()">⬇ CSV แยกระดับชั้น</button><button class="pri" onclick="confirmCohort()">ยืนยันกลุ่ม Red Zone</button></div></div>`;
