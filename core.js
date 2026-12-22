@@ -145,7 +145,40 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = n => { const a = new Uint8Array(n || 12); crypto.getRandomValues(a); return Array.from(a, x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); };
 const slug = s => String(s).trim().replace(/\s+/g, '').replace(/[\/#?.\[\]*]/g, '-');
-let _tt; function toast(m) { const t = $('#toast'); if (!t) return; t.textContent = m; t.classList.add('on'); clearTimeout(_tt); _tt = setTimeout(() => t.classList.remove('on'), 2600); }
+/* ---------- แจ้งเตือนแบบ sweet alert + แอนิเมชันโหลด ---------- */
+const SW_ICON = {
+  success: '<svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg>',
+  warning: '<svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M26 14v15M26 36v1"/></svg>',
+  error: '<svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M18 18l16 16M34 18L18 34"/></svg>',
+  question: '<svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M20 20a6 6 0 1 1 8 5.6c-1.4.6-2 1.6-2 3V31M26 37v1"/></svg>',
+  info: '<svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M26 23v14M26 15v1"/></svg>'
+};
+function swal(o) {   // o: {icon,title,html,confirm,cancel,danger}
+  return new Promise(res => {
+    const w = document.createElement('div'); w.className = 'swal-wrap';
+    w.innerHTML = `<div class="swal-box" role="dialog" aria-modal="true"><div class="swal-ic ${o.icon || 'info'}">${SW_ICON[o.icon || 'info']}</div>${o.title ? `<h3>${o.title}</h3>` : ''}${o.html ? `<div class="swal-body">${o.html}</div>` : ''}<div class="swal-btns">${o.cancel ? `<button class="ghost" data-v="0">${o.cancel}</button>` : ''}<button class="${o.danger ? 'dng' : 'pri'}" data-v="1">${o.confirm || 'ตกลง'}</button></div></div>`;
+    const done = v => { w.classList.add('out'); setTimeout(() => w.remove(), 160); document.removeEventListener('keydown', kd); res(v); };
+    const kd = e => { if (e.key === 'Escape') done(false); if (e.key === 'Enter') done(true); };
+    w.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) done(b.dataset.v === '1'); else if (e.target === w && o.cancel) done(false); });
+    document.addEventListener('keydown', kd); document.body.appendChild(w); setTimeout(() => { const b = w.querySelector('button[data-v="1"]'); b && b.focus(); }, 30);
+  });
+}
+const TOAST_BAD = /^(ไม่|ยังไม่|กรุณา|ใส่|บันทึกไม่|ลบไม่|โหลด.*ไม่|คัดลอกอัตโนมัติไม่|บัญชีนี้ยังไม่|ย้ายได้เฉพาะ|ไฟล์|รูปแบบ)/;
+let _tq = null;
+function toast(m, icon) {
+  m = String(m || ''); icon = icon || (/ไม่สำเร็จ|ผิดพลาด|error/i.test(m) ? 'error' : TOAST_BAD.test(m) ? 'warning' : /อีกครั้งเพื่อยืนยัน|รอสักครู่|กำลัง/.test(m) ? 'info' : 'success');
+  if (icon === 'error' || icon === 'warning') { swal({ icon, title: icon === 'error' ? 'เกิดข้อผิดพลาด' : 'แจ้งเตือน', html: esc(m) }); return; }
+  let box = document.querySelector('.swal-toasts'); if (!box) { box = document.createElement('div'); box.className = 'swal-toasts'; document.body.appendChild(box); }
+  const t = document.createElement('div'); t.className = 'swal-toast ' + icon; t.innerHTML = `<span class="swal-ic sm ${icon}">${SW_ICON[icon]}</span><span>${esc(m.replace(/\s*✓$/, ''))}</span><i></i>`;
+  box.appendChild(t); while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 250); }, 2400);
+}
+const LOAD = { n: 0, t: null, w: false };
+function loadingOn(write) { LOAD.n++; LOAD.w = LOAD.w || write; if (LOAD.t || document.querySelector('.rz-loader')) return; LOAD.t = setTimeout(() => { LOAD.t = null; if (LOAD.n <= 0) return; const d = document.createElement('div'); d.className = 'rz-loader'; d.innerHTML = `<div class="rz-ld-box"><div class="rz-spin"><i></i><i></i><i></i></div><div class="rz-ld-t">${LOAD.w ? 'กำลังบันทึก…' : 'กำลังโหลดข้อมูล…'}</div></div>`; document.body.appendChild(d); }, 220); }
+function loadingOff() { LOAD.n = Math.max(0, LOAD.n - 1); if (LOAD.n) return; LOAD.w = false; clearTimeout(LOAD.t); LOAD.t = null; const d = document.querySelector('.rz-loader'); if (d) { d.classList.add('out'); setTimeout(() => d.remove(), 180); } }
+function withLoading(db) {   // ทุกคำสั่งอ่าน/เขียนฐานข้อมูลแสดงแอนิเมชันโหลด (ขึ้นเมื่อนานกว่า 0.2 วินาที)
+  const o = {}; Object.keys(db).forEach(k => { o[k] = async (...a) => { loadingOn(k !== 'get' && k !== 'list'); try { return await db[k](...a); } finally { loadingOff(); } }; }); return o;
+}
 const pct = (a, b) => b ? (100 * a / b).toFixed(1).replace(/\.0$/, '') : '0';
 const download = (name, text, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type || 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); };
 const csvCell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
@@ -182,11 +215,11 @@ const A = { user: null, isAdmin: false, ready: false, err: '' };
 
 async function authInit() {
   if (DEMO) {
-    D = demoDB(); A.isAdmin = LS.get('rz_demo_admin') === '1' || qs.has('admin'); A.ready = true; return;
+    D = withLoading(demoDB()); A.isAdmin = LS.get('rz_demo_admin') === '1' || qs.has('admin'); A.ready = true; return;
   }
   if (typeof firebase === 'undefined') { A.err = 'โหลด Firebase SDK ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ต'; A.ready = true; return; }
   firebase.initializeApp(FIREBASE_CONFIG);
-  D = fsDB();
+  D = withLoading(fsDB());
   await new Promise(res => {
     firebase.auth().onAuthStateChanged(async u => {
       A.user = u; A.isAdmin = false;

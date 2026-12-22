@@ -19,10 +19,10 @@ async function boot() {
 }
 function applyHash() { const [t, s] = location.hash.slice(1).split('/'); if (t && ['home', 's1', 's2', 's3', 'set'].includes(t)) { S.tab = t; if (s) S.subs[t] = s; } if (qs.has('phone')) document.body.classList.add('phone'); if (qs.get('user')) S.asUser = true; }
 
-function render() {
+function render_() {
   const root = $('#app'); if (!root) return;
   if (TOKEN || T.preview) { root.innerHTML = teacherHTML(); return; }
-  if (!A.ready) { root.innerHTML = '<main><div class="card">กำลังเชื่อมต่อ…</div></main>'; return; }
+  if (!A.ready) { root.innerHTML = '<main><div class="card rz-inline-ld"><div class="rz-spin"><i></i><i></i><i></i></div>กำลังเชื่อมต่อ…</div></main>'; return; }
   const c = S.cfg, ph = document.body.classList.contains('phone');
   const head = `<header class="top"><img src="${esc(logoSrc())}" alt=""><div class="tt"><h1>${esc(c.appTitle)}</h1><small>${esc(c.schoolName)} · ปีงบประมาณ ${S.fy}</small></div>
    ${A.isAdmin ? `<select title="ปีงบประมาณ" onchange="setFY(this.value)">${c.years.map(y => `<option ${y == S.fy ? 'selected' : ''}>${y}</option>`).join('')}</select>
@@ -38,13 +38,14 @@ function render() {
   }
   root.innerHTML = head + demo + body;
 }
+function render() { render_(); document.querySelectorAll('input[data-ind]').forEach(e => e.indeterminate = true); }
 const setTab = t => { S.tab = t; render(); scrollTo(0, 0); };
 const setSub = (t, s) => { S.subs[t] = s; render(); };
 const setMode = u => { S.asUser = u; render(); };
 const togglePhone = () => { document.body.classList.toggle('phone'); render(); };
 async function setFY(y) { S.fy = +y; LS.set('rz_fy', y); S.sel = null; await load(); render(); }
 async function reload() { await loadAll(); S.sel = null; render(); toast('โหลดข้อมูลล่าสุดแล้ว'); }
-function ask(html, onYes, yes) { window._ask = onYes; const m = document.createElement('div'); m.className = 'modal'; m.id = 'modal'; m.innerHTML = `<div class="box">${html}<div class="row" style="margin-top:14px;justify-content:flex-end"><button class="ghost" onclick="closeModal()">ยกเลิก</button><button class="pri" onclick="const f=window._ask;closeModal();f&&f()">${yes || 'ยืนยัน'}</button></div></div>`; document.body.appendChild(m); }
+function ask(html, onYes, yes) { const danger = /ลบ|ล้าง|รีเซ็ต|เอาออก/.test(yes || '') || /^ลบ|ล้าง/.test(String(html).replace(/<[^>]+>/g, '')); swal({ icon: danger ? 'warning' : 'question', title: danger ? 'ยืนยันการดำเนินการ' : 'ยืนยัน', html, confirm: yes || 'ยืนยัน', cancel: 'ยกเลิก', danger }).then(v => { if (v && onYes) onYes(); }); }
 function modal(html) { const m = document.createElement('div'); m.className = 'modal'; m.id = 'modal'; m.innerHTML = `<div class="box">${html}<div class="row" style="margin-top:14px;justify-content:flex-end"><button class="pri" onclick="closeModal()">ปิด</button></div></div>`; document.body.appendChild(m); }
 const closeModal = () => { const m = $('#modal'); m && m.remove(); };
 
@@ -289,7 +290,7 @@ function cohortHTML() {
     const n = onAll(I.k).length, over = n > S.cfg.cap;
     return `<div class="card ccol" style="--ic:${I.color}" data-k="${I.k}" ondragover="dragOver(event,'${I.k}')" ondragleave="this.classList.remove('dok','dno')" ondrop="dropTo(event,'${I.k}')"><div class="cch"><h3>${I.name}</h3><span class="chip ${over ? 'r' : 'g'}">เลือก ${n}/${S.cfg.cap}</span></div><div class="small mute">ผู้ดูแล: ${esc(ownerOf(I.k))}</div>
      <div class="row" style="margin:8px 0"><button class="sm ghost" onclick="colSel('${I.k}',true)">เลือกทั้งหมดที่เห็น</button><button class="sm ghost" onclick="colSel('${I.k}',false)">ล้าง</button></div>
-     ${list.length ? Object.entries(byG).map(([g, rs]) => `<div class="cgh">${esc(g)} <span class="mute">· เลือก ${rs.filter(r => S.sel[r.st.id].on).length}/${rs.length}</span></div>${rs.map(r => item(r, I.k)).join('')}`).join('') : '<div class="mute small" style="padding:10px 0">ไม่มีรายชื่อตามตัวกรอง</div>'}</div>`; };
+     ${list.length ? Object.entries(byG).map(([g, rs]) => { const non = rs.filter(r => S.sel[r.st.id].on).length; return `<label class="cgh"><input type="checkbox" class="gchk" ${non === rs.length ? 'checked' : ''} ${non && non < rs.length ? 'data-ind="1"' : ''} onchange="gradeSel('${I.k}','${esc(g)}',this.checked)" title="เลือก/ไม่เลือกทั้งชั้น ${esc(g)}"> <span>${esc(g)} <span class="mute">· เลือก ${non}/${rs.length}</span></span><span class="grow"></span><span class="small mute">ติ๊กเลือกทั้งชั้น</span></label>${rs.map(r => item(r, I.k)).join('')}`; }).join('') : '<div class="mute small" style="padding:10px 0">ไม่มีรายชื่อตามตัวกรอง</div>'}</div>`; };
   return `<div class="card"><div class="row"><h3 class="grow" style="margin:0">กลุ่ม Red Zone ที่ยืนยันแล้ว: ${cur.length} คน</h3>${ISSUES.map(I => `<span class="pill" style="--pc:${I.color}">${I.name} ${cur.filter(c => c.issue === I.k).length}</span>`).join(' ')}</div>
    <div class="hint" style="margin-bottom:0">กติกา 1 คน 1 ประเด็น: ระบบจัดเข้าคอลัมน์ให้แล้ว นักเรียนที่แดงหลายประเด็น (มีไอคอน ⠿) <b>ลากไปวางคอลัมน์อื่นได้</b> เฉพาะประเด็นที่ตัวเองแดง หรือใช้ช่องเลือกท้ายชื่อ · ติ๊กเลือกแล้วกดยืนยันด้านล่าง</div></div>
   <div class="grid g21c">
@@ -306,6 +307,7 @@ function dragStart(e, sid, reds) { DRAG = { sid, reds: reds.split(','), from: S.
 function dragEnd() { DRAG = null; document.querySelectorAll('.ccol').forEach(c => c.classList.remove('dsrc', 'dcan', 'dnot', 'dok', 'dno')); }
 function dragOver(e, k) { if (!DRAG) return; const ok = DRAG.reds.includes(k) && k !== DRAG.from; e.currentTarget.classList.toggle('dok', ok); e.currentTarget.classList.toggle('dno', !ok && k !== DRAG.from); if (ok) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } }
 function dropTo(e, k) { e.preventDefault(); if (!DRAG) return; const d = DRAG; dragEnd(); if (!d.reds.includes(k)) { toast('ย้ายได้เฉพาะประเด็นที่นักเรียนคนนี้อยู่โซนแดง'); return; } if (k === d.from) return; S.sel[d.sid].issue = k; render(); toast('ย้ายไป ' + ISS[k].name + ' แล้ว'); }
+function gradeSel(k, g, on) { let n = 0; analyzeRound('pre').filter(r => r.sc && r.reds.length && S.sel[r.st.id] && S.sel[r.st.id].issue === k && gradeOf(r.st.classId) === g && (!S.cOnly || S.sel[r.st.id].on || on)).forEach(r => { S.sel[r.st.id].on = on; n++; }); render(); toast((on ? 'เลือก' : 'ยกเลิก') + 'ทั้งชั้น ' + g + ' · ' + ISS[k].name + ' ' + n + ' คน'); }
 function colSel(k, on) { const gf = S.cg || 'all'; analyzeRound('pre').filter(r => r.sc && r.reds.length && S.sel[r.st.id] && S.sel[r.st.id].issue === k && (gf === 'all' || gradeOf(r.st.classId) === gf)).forEach(r => S.sel[r.st.id].on = on); render(); }
 function exportCohortCSV() {
   const rows = analyzeRound('pre').filter(r => r.sc && S.sel[r.st.id] && S.sel[r.st.id].on).sort((a, b) => IK.indexOf(S.sel[a.st.id].issue) - IK.indexOf(S.sel[b.st.id].issue) || gradeOf(a.st.classId).localeCompare(gradeOf(b.st.classId), 'th', { numeric: true }) || className(a.st.classId).localeCompare(className(b.st.classId), 'th') || a.st.no - b.st.no);
