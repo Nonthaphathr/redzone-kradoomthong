@@ -115,8 +115,31 @@ function linkDocs(type, c, mode, opt) {
   if (!hr.length) return [Object.assign({}, base, { from: 0, to: 0, roster: all, teacher: '', label: hrText(c) })];
   return splitBy(all, hr.length).map((part, i) => Object.assign({}, base, { from: part[0].no, to: part[part.length - 1].no, roster: part, teacher: hr[i], label: tShort(hr[i]) }));
 }
+let _linkBusy = false;
+async function withLinkLock(fn) {   // กันกดซ้ำระหว่างบันทึก (สาเหตุลิงก์ซ้ำ) และดึงลิงก์ล่าสุดจากฐานข้อมูลก่อนตรวจว่ามีลิงก์แล้วหรือยัง
+  if (_linkBusy) { toast('กำลังสร้างลิงก์ รอสักครู่'); return; }
+  _linkBusy = true; document.querySelectorAll('button').forEach(b => { if (/ออกลิงก์|สร้างลิงก์/.test(b.textContent)) b.disabled = true; });
+  try { try { S.links = (await D.list(P('links'))).sort((a, b) => (b.at || 0) - (a.at || 0)); } catch (e) { } await fn(); }
+  finally { _linkBusy = false; document.querySelectorAll('button').forEach(b => b.disabled = false); }
+}
+const linkKey = l => [l.type, l.classId || '', l.grade || '', l.issue || '', l.from || 0, l.to || 0, l.teacher || ''].join('|');
+function dupGroups() { const g = {}; S.links.forEach(l => (g[linkKey(l)] = g[linkKey(l)] || []).push(l)); return Object.values(g).filter(a => a.length > 1); }
+const linkUse = l => l.type === 'mon' ? Object.values(S.logs).filter(x => x.linkId === l.id).length + S.obs.filter(x => x.linkId === l.id).length : Object.values(S.ratings).filter(x => x.linkId === l.id).length;
+function dupPlan() {   // เก็บลิงก์ที่มีข้อมูลผูกอยู่ทั้งหมด ถ้าไม่มีเลยเก็บอันที่สร้างก่อนสุด ลบเฉพาะลิงก์ซ้ำที่ยังไม่มีข้อมูล
+  const keep = [], del = [];
+  dupGroups().forEach(a => { const used = a.filter(l => linkUse(l) > 0); const k = used.length ? used : [a.slice().sort((x, y) => (x.at || 0) - (y.at || 0))[0]]; a.forEach(l => (k.includes(l) ? keep : del).push(l)); });
+  return { keep, del };
+}
+function dupLinksUI() {
+  const { keep, del } = dupPlan(); if (!del.length && !keep.length) { toast('ไม่พบลิงก์ซ้ำ'); return; }
+  const multi = dupGroups().filter(a => a.filter(l => linkUse(l) > 0).length > 1);
+  ask(`<h3>ล้างลิงก์ซ้ำ</h3><p class="small">พบลิงก์ซ้ำ (ครู ห้อง และช่วงเลขที่เดียวกัน) จะ <b>ลบ ${del.length} ลิงก์</b> ที่ยังไม่มีผลประเมินผูกอยู่ และเก็บไว้ ${keep.length} ลิงก์ (ลิงก์ที่มีผลประเมินแล้วจะไม่ถูกลบ ถ้าไม่มีผลเลยจะเก็บลิงก์ที่สร้างก่อน)</p>${multi.length ? `<div class="hint warn">มี ${multi.length} ชุดที่ครูกรอกผลไว้มากกว่า 1 ลิงก์ ระบบเก็บไว้ทุกลิงก์ ผลประเมินของนักเรียนไม่หาย</div>` : ''}<p class="small mute">ครูที่ได้ลิงก์ที่ถูกลบจะเปิดลิงก์นั้นไม่ได้ ให้คัดลอกข้อความส่งครูใหม่หลังล้างแล้ว</p>`, async () => {
+    await D.batch(del.map(l => ({ op: 'del', p: P('links') + '/' + l.id }))); const ids = new Set(del.map(l => l.id)); S.links = S.links.filter(l => !ids.has(l.id)); render(); toast('ลบลิงก์ซ้ำแล้ว ' + del.length + ' ลิงก์');
+  }, 'ลบลิงก์ซ้ำ ' + del.length + ' ลิงก์');
+}
 async function saveLinks(docs) { const ops = docs.map(d => { const id = uid(16); d.id = id; const o = Object.assign({}, d); delete o.id; return { op: 'set', p: P('links') + '/' + id, o, replace: true }; }); await D.batch(ops); docs.forEach(d => S.links.unshift(d)); }
-async function bulkLinks(type) {
+async function bulkLinks(type) { return withLinkLock(() => bulkLinks_(type)); }
+async function bulkLinks_(type) {
   const docs = [], skip = [], empty = [];
   for (const c of S.classes) { if (S.links.some(l => l.type === type && l.classId === c.id)) { skip.push(c.name); continue; } const ds = linkDocs(type, c, 'hr'); ds.length ? docs.push(...ds) : empty.push(c.name); }
   if (!docs.length) { toast(skip.length ? 'ทุกห้องมีลิงก์รอบนี้แล้ว' : type === 'mid' ? 'ยังไม่มีนักเรียนกลุ่ม Red Zone' : 'ยังไม่มีรายชื่อนักเรียน'); return; }
@@ -130,14 +153,16 @@ function gradeLinkDoc(g) {
   const hr = [...new Set(S.classes.filter(c => gradeOf(c.id) === g).flatMap(homeroom))];
   return { type: 'mon', classId: '', className: '', grade: g, issue: '', from: 0, to: 0, roster, teacher: hr.join(', '), label: 'ครูประจำชั้น ' + g, month: '', at: Date.now() };
 }
-async function bulkGradeLinks() {
+async function bulkGradeLinks() { return withLinkLock(bulkGradeLinks_); }
+async function bulkGradeLinks_() {
   const gs = cohortGrades(); if (!gs.length) { toast('ยังไม่มีกลุ่ม Red Zone ที่ยืนยัน'); return; }
   const todo = gs.filter(g => !S.links.some(l => l.type === 'mon' && l.grade === g));
   if (!todo.length) { toast('ทุกระดับชั้นมีลิงก์ติดตามแล้ว'); return; }
   const docs = todo.map(gradeLinkDoc).filter(d => d.roster.length); await saveLinks(docs); render();
   modal(`<h3>สร้างลิงก์ติดตามแล้ว ${docs.length} ระดับชั้น</h3><p class="small">${esc(docs.map(d => d.grade + ' (' + d.roster.length + ' คน)').join(', '))}</p><button class="pri" onclick="copyAllLinks('mon')">📋 คัดลอกข้อความส่งครูทุกลิงก์</button>`);
 }
-async function createLink(type) {
+async function createLink(type) { return withLinkLock(() => createLink_(type)); }
+async function createLink_(type) {
   const g = id => { const e = $('#' + id); return e ? e.value : ''; };
   if (type === 'mon') {
     const issue = g('lk-iss'), cs = Object.values(S.cohort).filter(c => c.issue === issue).sort((a, b) => a.classId.localeCompare(b.classId) || a.no - b.no);
@@ -154,7 +179,19 @@ function linkTitle(l) { return (l.grade ? 'ระดับชั้น ' + l.gra
 function copyAllLinks(type) {
   const ls = S.links.filter(l => l.type === type).sort((a, b) => (a.className || '').localeCompare(b.className || '', 'th') || (a.from || 0) - (b.from || 0));
   const txt = `ลิงก์${ROUND_NAME[type]} · ${S.cfg.schoolName}\n\n` + ls.map(l => `${l.teacher ? tShort(l.teacher) : (l.label || 'ครูประจำชั้น')} · ${linkTitle(l)} (${(l.roster || []).length} คน)\n${linkURL(l)}`).join('\n\n');
-  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('คัดลอกข้อความแล้ว วางใน LINE ได้เลย'), () => { closeModal(); modal(`<p>คัดลอกข้อความนี้</p><textarea rows="10" onfocus="this.select()">${esc(txt)}</textarea>`); });
+  const dup = dupGroups().filter(a => a[0].type === type).length;
+  copyPreview('ตัวอย่างข้อความส่งครู · ' + ls.length + ' ลิงก์', txt, 'คัดลอกข้อความแล้ว วางใน LINE ได้เลย', dup ? `<div class="hint warn">พบลิงก์ซ้ำ ${dup} ชุด ควรล้างก่อนส่ง <button class="sm" onclick="closeModal();dupLinksUI()">ล้างลิงก์ซ้ำ</button></div>` : '');
+}
+function copyPreview(title, txt, done, extra) {   // แสดงข้อความให้ตรวจก่อน แล้วค่อยกดคัดลอก
+  closeModal(); window._copyTxt = txt; window._copyDone = done || 'คัดลอกแล้ว';
+  const m = document.createElement('div'); m.className = 'modal'; m.id = 'modal';
+  m.innerHTML = `<div class="box" style="max-width:680px"><h3 style="margin-top:0">${esc(title)}</h3>${extra || ''}<p class="small mute">ตรวจข้อความก่อน แก้ไขในกล่องได้ แล้วกด “คัดลอก”</p><textarea id="copytxt" rows="16" style="font-size:14px;line-height:1.5">${esc(txt)}</textarea><div class="row" style="margin-top:12px;justify-content:flex-end"><button class="ghost" onclick="closeModal()">ยกเลิก</button><button class="pri" onclick="doCopy()">📋 คัดลอก</button></div></div>`;
+  document.body.appendChild(m);
+}
+function doCopy() {
+  const ta = $('#copytxt'), txt = ta ? ta.value : window._copyTxt;
+  const ok = () => { closeModal(); toast(window._copyDone); };
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(ok, () => { if (ta) { ta.focus(); ta.select(); try { if (document.execCommand('copy')) return ok(); } catch (e) { } } toast('คัดลอกอัตโนมัติไม่ได้ กด Ctrl+C ที่ข้อความที่เลือกไว้'); });
 }
 function linkProgress(l) {
   const n = (l.roster || []).length;
@@ -166,12 +203,13 @@ function linksList(types) {
   if (!ls.length) return '<div class="card mute">ยังไม่มีลิงก์</div>';
   const groups = {}; ls.forEach(l => { const k = l.className || (l.grade ? 'ระดับชั้น ' + l.grade : '') || (ISS[l.issue] || {}).name || '-'; (groups[k] = groups[k] || []).push(l); });
   const keys = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'th'));
-  return `<div class="card"><div class="row"><h3 class="grow" style="margin:0">ลิงก์ที่ออกแล้ว (${ls.length})</h3>${types.length === 1 ? `<button class="sm" onclick="copyAllLinks('${types[0]}')">📋 คัดลอกข้อความส่งครูทั้งหมด</button>` : ''}</div>
+  const nd = dupGroups().filter(a => types.includes(a[0].type)).reduce((x, a) => x + a.length - 1, 0);
+  return (nd ? `<div class="card hint warn">พบลิงก์ซ้ำ ${nd} ลิงก์ (ครู ห้อง และช่วงเลขที่เดียวกัน) <button class="sm" onclick="dupLinksUI()">🧹 ล้างลิงก์ซ้ำ</button></div>` : '') + `<div class="card"><div class="row"><h3 class="grow" style="margin:0">ลิงก์ที่ออกแล้ว (${ls.length})</h3>${types.length === 1 ? `<button class="sm" onclick="copyAllLinks('${types[0]}')">📋 คัดลอกข้อความส่งครูทั้งหมด</button>` : ''}</div>
    ${keys.map(k => `<div class="lgrp"><div class="lgh">${esc(k)}</div>${groups[k].sort((a, b) => (a.from || 0) - (b.from || 0)).map(l => { const [d, n] = linkProgress(l); return `<div class="linkrow"><div class="lwho">${l.teacher ? `<b>${esc(tShort(l.teacher))}</b>` : `<b>${esc(l.label || ROUND_NAME[l.type])}</b>`}<div class="small mute">${ROUND_NAME[l.type]}${l.grade ? ' · นักเรียน Red Zone ทั้งระดับชั้น' : l.from || l.to ? ' · เลขที่ ' + (l.from || 1) + '–' + (l.to || 'สุดท้าย') : ' · ทั้งห้อง'}${l.month ? ' · ' + monthLabel(l.month) : ''}</div></div>
     <div class="grow" style="min-width:160px"><div class="pbar"><i style="width:${pct(d, n)}%"></i></div><span class="small mute">${d}/${n} คน</span></div>
     <div class="row"><button class="sm" onclick="copyLink('${l.id}')">คัดลอก</button><button class="sm ghost" onclick="window.open(linkURL(S.links.find(x=>x.id==='${l.id}')),'_blank')">เปิด</button><button class="sm ghost" onclick="qrLink('${l.id}')">QR</button>${l.type === 'mon' ? `<button class="sm ghost" onclick="window.open(linkURL(S.links.find(x=>x.id==='${l.id}'))+'&view=print','_blank')">🖨️ แบบกระดาษ</button>` : ''}<button class="sm dng" onclick="delLink('${l.id}')">ลบ</button></div></div>`; }).join('')}</div>`).join('')}</div>`;
 }
-function copyLink(id) { const u = linkURL(S.links.find(l => l.id === id)); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('คัดลอกลิงก์แล้ว'), () => modal(`<p>คัดลอกลิงก์นี้</p><input value="${esc(u)}" onfocus="this.select()">`)); }
+function copyLink(id) { const l = S.links.find(x => x.id === id); copyPreview('ตัวอย่างข้อความ · ' + linkTitle(l), `${l.teacher ? tShort(l.teacher) : (l.label || 'ครูประจำชั้น')} · ${linkTitle(l)} (${(l.roster || []).length} คน)\n${linkURL(l)}`, 'คัดลอกลิงก์แล้ว'); }
 function qrLink(id) { const u = linkURL(S.links.find(l => l.id === id)); modal('<div id="qrbox" style="display:grid;place-items:center;padding:10px"></div><p class="small mute" style="word-break:break-all">' + esc(u) + '</p>'); if (window.QRCode) new QRCode($('#qrbox'), { text: u, width: 240, height: 240 }); else $('#qrbox').textContent = 'โหลดตัวสร้าง QR ไม่สำเร็จ'; }
 function delLink(id) { ask('ลบลิงก์นี้? ครูจะเปิดลิงก์เดิมไม่ได้อีก (ข้อมูลที่บันทึกไว้แล้วยังอยู่)', async () => { await D.del(P('links') + '/' + id); S.links = S.links.filter(l => l.id !== id); render(); toast('ลบลิงก์แล้ว'); }, 'ลบลิงก์'); }
 
@@ -342,7 +380,7 @@ function resultHTML() {
   <div class="card"><h3>ผลรายคน</h3><div class="tw"><table><tr><th>นักเรียน</th><th>ประเด็น</th><th class="c">ก่อน</th><th class="c">หลัง</th><th class="c">+/-</th><th class="c">KPI ของประเด็น</th><th>สถานะ</th></tr>
   ${J.map(j => `<tr><td>${esc(j.c.name)}<div class="small mute">${esc(className(j.c.classId))}/${j.c.no}</div></td><td>${ISS[j.k].name}</td><td class="c">${j.pre} ${chipZ(j.zPre)}</td><td class="c">${j.po == null ? '-' : j.po + ' ' + (chipZ(j.zPost))}</td><td class="c">${j.gain == null ? '-' : (j.gain > 0 ? '+' : '') + j.gain}</td><td class="c">${kpiCell(j.kp)}</td><td><span class="chip ${STATUS[j.status][1]}">${STATUS[j.status][0]}</span></td></tr>`).join('')}</table></div>
   <p class="small mute">เกณฑ์: ขยับ = โซนดีขึ้นอย่างน้อย 1 ขั้น · ยืนยัน = ผ่าน KPI ของประเด็นตนเองอย่างน้อย ${cfg.need == null ? 50 : cfg.need}% (ตัดสินผ่าน/ไม่ผ่านจากเครื่องมือเดิมใน DE ปรับได้ใน ตั้งค่า)</p></div>
-  <div class="card"><h3>ข้อความสรุปสำหรับนำเสนอ (DE ปลายน้ำ)</h3><pre style="white-space:pre-wrap;font-family:inherit;margin:0" class="small">${esc(text)}</pre><div class="row noprint" style="margin-top:8px"><button class="sm" onclick="navigator.clipboard&&navigator.clipboard.writeText(window._sumText).then(()=>toast('คัดลอกแล้ว'))">คัดลอก</button><button class="sm ghost" onclick="exportResultCSV()">⬇ ส่งออกผลรายคน (CSV)</button><button class="sm ghost" onclick="print()">🖨 พิมพ์</button></div></div>`;
+  <div class="card"><h3>ข้อความสรุปสำหรับนำเสนอ (DE ปลายน้ำ)</h3><pre style="white-space:pre-wrap;font-family:inherit;margin:0" class="small">${esc(text)}</pre><div class="row noprint" style="margin-top:8px"><button class="sm" onclick="copyPreview('ตัวอย่างข้อความสรุป',window._sumText)">คัดลอก</button><button class="sm ghost" onclick="exportResultCSV()">⬇ ส่งออกผลรายคน (CSV)</button><button class="sm ghost" onclick="print()">🖨 พิมพ์</button></div></div>`;
 }
 function exportResultCSV() {
   const rows = [['ห้อง', 'เลขที่', 'ชื่อ', 'ประเด็น', 'คะแนนก่อน', 'สีก่อน', 'คะแนนหลัง', 'สีหลัง', 'เปลี่ยน', 'KPI ที่ผ่าน', 'KPI ทั้งหมด', 'ผ่านเกณฑ์ KPI', 'สถานะ']];
