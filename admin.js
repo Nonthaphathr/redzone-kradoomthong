@@ -213,32 +213,32 @@ function linksList(types) {
 }
 function copyLink(id) { const l = S.links.find(x => x.id === id); copyPreview('ตัวอย่างข้อความ · ' + linkTitle(l), `${l.teacher ? tShort(l.teacher) : (l.label || 'ครูประจำชั้น')} · ${linkTitle(l)} (${(l.roster || []).length} คน)\n${linkURL(l)}`, 'คัดลอกลิงก์แล้ว'); }
 function qrLink(id) { const u = linkURL(S.links.find(l => l.id === id)); modal('<div id="qrbox" style="display:grid;place-items:center;padding:10px"></div><p class="small mute" style="word-break:break-all">' + esc(u) + '</p>'); if (window.QRCode) new QRCode($('#qrbox'), { text: u, width: 240, height: 240 }); else $('#qrbox').textContent = 'โหลดตัวสร้าง QR ไม่สำเร็จ'; }
-/* ---------- ใบ QR รายห้อง: 1 ห้อง 1 แผ่น แยกรายคน สแกนแล้วเปิดแบบกรอกของนักเรียนคนนั้น ---------- */
+/* ---------- ใบ QR รายห้อง: 1 ห้อง 1 แผ่น มี QR แยกตามครู (ตามลิงก์) สแกนแล้วเห็นนักเรียนของครูคนนั้น ---------- */
 function qrGroups(type) {
-  const skip = new Set(dupPlan().del.map(l => l.id)), G = {}, seen = new Set();
-  S.links.filter(l => l.type === type && !skip.has(l.id)).forEach(l => (l.roster || []).forEach(s => {
-    const key = l.grade || s.classId || l.classId; if (seen.has(key + '|' + s.sid)) return; seen.add(key + '|' + s.sid);
-    const title = l.grade ? 'ระดับชั้น ' + l.grade : (s.classId ? className(s.classId) : l.className || l.label);
-    (G[key] = G[key] || { title, classId: l.grade ? '' : s.classId, grade: l.grade || '', list: [] }).list.push({ s, url: linkURL(l) + '&s=' + encodeURIComponent(s.sid) });
-  }));
-  return Object.values(G).sort((a, b) => a.title.localeCompare(b.title, 'th', { numeric: true })).map(g => (g.list.sort((a, b) => a.s.no - b.s.no), g));
+  const skip = new Set(dupPlan().del.map(l => l.id)), G = {};
+  S.links.filter(l => l.type === type && !skip.has(l.id)).forEach(l => {
+    const key = l.grade || l.classId || l.issue || l.id;
+    const title = l.grade ? 'ระดับชั้น ' + l.grade : l.classId ? className(l.classId) : l.label || (ISS[l.issue] || {}).name || '';
+    (G[key] = G[key] || { title, links: [] }).links.push(l);
+  });
+  return Object.values(G).sort((a, b) => a.title.localeCompare(b.title, 'th', { numeric: true })).map(g => (g.links.sort((a, b) => (a.from || 0) - (b.from || 0)), g));
 }
 function qrSheets(type) {
   if (!window.QRCode) { toast('โหลดตัวสร้าง QR ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วรีเฟรชหน้า'); return; }
   const groups = qrGroups(type); if (!groups.length) { toast('ยังไม่มีลิงก์ของรอบนี้ ออกลิงก์ก่อน'); return; }
   closeQR();
   const pages = [];
-  groups.forEach(g => { for (let i = 0; i < g.list.length; i += 35) pages.push(Object.assign({}, g, { list: g.list.slice(i, i + 35), part: g.list.length > 35 ? ' (แผ่น ' + (i / 35 + 1) + ')' : '' })); });
+  groups.forEach(g => { for (let i = 0; i < g.links.length; i += 3) pages.push({ title: g.title + (g.links.length > 3 ? ' (แผ่น ' + (i / 3 + 1) + ')' : ''), links: g.links.slice(i, i + 3) }); });
   const urls = [];
-  const html = pages.map(g => { const n = g.list.length, cols = n <= 24 ? 4 : 5, rows = Math.max(6, Math.ceil(n / cols)), h = 252 / rows, size = Math.min(h - 12, 194 / cols - 8);
-    const tch = g.grade ? '' : hrText(S.classes.find(c => c.id === g.classId) || {});
-    return `<section class="qrpage"><header><h2>${esc(g.title)}${g.part} · ${esc(ROUND_NAME[type])}</h2><div>${esc(S.cfg.schoolName)} · ปีงบประมาณ ${S.fy}${tch ? ' · ครูประจำชั้น: ' + esc(tch) : ''} · ${n} คน</div><div>สแกน QR ของนักเรียนคนที่ต้องการ แล้วกรอกข้อมูลในมือถือ</div></header>
-    <div class="qrgrid" style="grid-template-columns:repeat(${cols},1fr);grid-auto-rows:${h.toFixed(1)}mm">${g.list.map(x => { urls.push(x.url); return `<div class="qrcell"><div class="qrimg" style="width:${size.toFixed(1)}mm;height:${size.toFixed(1)}mm"></div><div class="qrname"><b>${x.s.no}.</b> ${esc(x.s.name)}${g.grade && x.s.cls ? `<br><small>${esc(x.s.cls)} เลขที่ ${x.s.cno || '-'}</small>` : ''}</div></div>`; }).join('')}</div>
-    <footer>ใบนี้มีลิงก์สำหรับกรอกข้อมูลนักเรียน เก็บไว้กับครูผู้รับผิดชอบเท่านั้น</footer></section>`; }).join('');
+  const html = pages.map(g => `<section class="qrpage"><header><h2>${esc(g.title)} · ${esc(ROUND_NAME[type])}</h2><div>${esc(S.cfg.schoolName)} · ปีงบประมาณ ${S.fy}</div><div>ครูสแกน QR ที่มีชื่อของตนเอง จะเห็นรายชื่อนักเรียนที่รับผิดชอบ</div></header>
+    ${g.links.map(l => { urls.push(linkURL(l)); const ro = l.roster || [];
+      return `<div class="qrblock"><div class="qrleft"><div class="qrimg"></div></div><div class="qrinfo"><h3>${esc(l.teacher || l.label || 'ครูประจำชั้น')}</h3><div class="qrsub">${l.from || l.to ? 'เลขที่ ' + (l.from || 1) + '–' + (l.to || 'สุดท้าย') + ' · ' : ''}นักเรียน ${ro.length} คน</div>
+        <ol class="qrlist${ro.length > 36 ? ' tiny' : ''}">${ro.map(s => `<li>${s.no}. ${esc(s.name)}${l.grade && s.cls ? ' (' + esc(s.cls) + ')' : ''}</li>`).join('')}</ol></div></div>`; }).join('')}
+    <footer>ใบนี้มีลิงก์สำหรับกรอกข้อมูลนักเรียน เก็บไว้กับครูผู้รับผิดชอบเท่านั้น</footer></section>`).join('');
   const box = document.createElement('div'); box.id = 'qrprint';
   box.innerHTML = `<div class="qrbar noprint"><b class="grow">ใบ QR ${esc(ROUND_NAME[type])} · ${pages.length} แผ่น</b><button class="pri" onclick="print()">🖨️ พิมพ์ / บันทึก PDF</button><button onclick="closeQR()">ปิด</button></div>${html}`;
   document.body.appendChild(box); document.body.classList.add('qrmode');
-  box.querySelectorAll('.qrimg').forEach((e, i) => new QRCode(e, { text: urls[i], width: 320, height: 320, correctLevel: QRCode.CorrectLevel.M }));
+  box.querySelectorAll('.qrimg').forEach((e, i) => new QRCode(e, { text: urls[i], width: 512, height: 512, correctLevel: QRCode.CorrectLevel.M }));
   box.scrollTop = 0;
 }
 function closeQR() { const b = $('#qrprint'); b && b.remove(); document.body.classList.remove('qrmode'); }
