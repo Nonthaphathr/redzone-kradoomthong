@@ -486,7 +486,80 @@ function rosterHTML() {
    <div id="ros-prev"></div>
    <details style="margin-top:10px"><summary class="small">หรือวางข้อความจาก Excel (เลขที่, ชื่อ-สกุล, ห้อง)</summary><textarea id="ros-txt" rows="5" placeholder="1&#9;เด็กชายตัวอย่าง หนึ่ง&#9;ม.1/1"></textarea><div class="row" style="margin-top:8px"><button onclick="importRosterText()">นำเข้าจากข้อความ</button></div></details>
    <div class="small mute" style="margin-top:8px">ตอนนี้มี ${S.students.length} คน ${S.classes.length} ห้อง</div></div>
+  ${stuCardHTML()}
   <div class="card"><h3>ห้องเรียนและครูประจำชั้น</h3><p class="small mute" style="margin-top:-4px">ลำดับที่กดเลือกคือลำดับการแบ่งเลขที่ เช่น ครูคนแรกได้ครึ่งแรกของห้อง · แก้รายชื่อครูได้ที่ ตั้งค่า &gt; ครู</p>${S.classes.length ? `<div class="tw"><table><tr><th>ห้อง</th><th class="c">นักเรียน</th><th>ครูประจำชั้น (กดเลือกได้หลายคน ใช้แบ่งลิงก์ประเมิน)</th><th></th></tr>${S.classes.map(c => `<tr><td><b>${esc(c.name)}</b></td><td class="c">${S.students.filter(s => s.classId === c.id).length}</td><td><div class="chips tpick">${TCH().map(t => `<button class="${homeroom(c).includes(t.name) ? 'on' : ''}" title="${esc(t.name)}" onclick="toggleHR('${esc(c.id)}','${esc(t.name)}')">${esc(t.name)}</button>`).join('')}</div>${!homeroom(c).length && c.teachers ? `<div class="small mute">จากไฟล์: ${esc(c.teachers)}</div>` : ''}</td><td><button class="sm dng" onclick="delClass('${esc(c.id)}')">ลบห้อง</button></td></tr>`).join('')}</table></div>` : '<span class="mute">ยังไม่มีห้อง</span>'}</div>`;
+}
+/* ---------- แก้ไข / ลบ ข้อมูลนักเรียนรายคน ---------- */
+function stuCardHTML() {
+  if (!S.students.length) return '';
+  const f = S.stu = S.stu || { cls: 'all', q: '' };
+  if (f.cls !== 'all' && !S.classes.some(c => c.id === f.cls)) f.cls = 'all';
+  const rows = S.students.filter(s => f.cls === 'all' || s.classId === f.cls).sort((a, b) => className(a.classId).localeCompare(className(b.classId), 'th', { numeric: true }) || a.no - b.no);
+  return `<div class="card" id="stu-card"><h3>แก้ไข / ลบ ข้อมูลนักเรียน</h3>
+    <div class="row"><select style="max-width:160px" onchange="S.stu.cls=this.value;render()"><option value="all">ทุกห้อง</option>${S.classes.map(c => `<option value="${esc(c.id)}" ${f.cls === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+      <input class="grow" type="search" placeholder="ค้นหาชื่อหรือเลขที่" value="${esc(f.q)}" oninput="stuFilter(this.value)">
+      <button class="sm dng" id="stu-bulk" onclick="stuDeleteChecked()" disabled>ลบที่เลือก</button></div>
+    <div class="tw stulist"><table><tr><th class="c"><input type="checkbox" id="stu-all" title="เลือกทั้งหมดที่แสดง" onchange="stuCheckAll(this.checked)"></th><th>ห้อง</th><th class="c">เลขที่</th><th>ชื่อ-สกุล</th><th></th></tr>
+    ${rows.map(s => `<tr class="stu-row" data-q="${esc((s.no + ' ' + s.name).toLowerCase())}" ${f.q && !(s.no + ' ' + s.name).toLowerCase().includes(f.q.toLowerCase()) ? 'style="display:none"' : ''}><td class="c"><input type="checkbox" class="stu-ck" value="${esc(s.id)}" onchange="stuCount()"></td><td>${esc(className(s.classId))}</td><td class="c">${s.no}</td><td>${esc(s.name)}${S.cohort[s.id] ? ' <span class="chip r">Red Zone</span>' : ''}</td><td class="stu-act"><button class="sm" onclick="stuEdit('${esc(s.id)}')">✏️ แก้ไข</button> <button class="sm dng" onclick="stuDelete(['${esc(s.id)}'])">ลบ</button></td></tr>`).join('')}</table></div></div>`;
+}
+function stuFilter(q) { S.stu.q = q; document.querySelectorAll('.stu-row').forEach(r => { const on = r.dataset.q.includes(q.trim().toLowerCase()); r.style.display = on ? '' : 'none'; if (!on) r.querySelector('.stu-ck').checked = false; }); stuCount(); }
+function stuCheckAll(on) { document.querySelectorAll('.stu-row').forEach(r => { if (r.style.display !== 'none') r.querySelector('.stu-ck').checked = on; }); stuCount(); }
+function stuCount() { const n = document.querySelectorAll('.stu-ck:checked').length, b = $('#stu-bulk'); if (b) { b.disabled = !n; b.textContent = n ? 'ลบที่เลือก (' + n + ')' : 'ลบที่เลือก'; } }
+function stuDeleteChecked() { stuDelete([...document.querySelectorAll('.stu-ck:checked')].map(e => e.value)); }
+function stuEdit(id) {
+  const s = S.students.find(x => x.id === id); if (!s) return;
+  const m = document.createElement('div'); m.className = 'modal'; m.id = 'modal';
+  m.innerHTML = `<div class="box"><h3>แก้ไขข้อมูลนักเรียน</h3><label>ชื่อ-สกุล</label><input id="se-name" value="${esc(s.name)}"><label>เลขที่</label><input id="se-no" type="number" min="1" value="${s.no}"><label>ห้อง</label><select id="se-cls">${S.classes.map(c => `<option value="${esc(c.id)}" ${c.id === s.classId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+    <div class="row" style="margin-top:14px;justify-content:flex-end"><button onclick="closeModal()">ยกเลิก</button><button class="pri" onclick="stuSave('${esc(id)}')">บันทึก</button></div></div>`;
+  document.body.appendChild(m);
+}
+// รายชื่อในลิงก์เป็นสำเนา ต้องแก้ตาม ไม่เช่นนั้นครูยังเห็นข้อมูลเดิม
+function stuLinkOps(change) {
+  const ops = [], upd = [];
+  S.links.forEach(l => { const before = l.roster || [], after = change(l, before); if (after && JSON.stringify(after) !== JSON.stringify(before)) { ops.push({ op: 'set', p: P('links') + '/' + l.id, o: { roster: after } }); upd.push([l, after]); } });
+  return { ops, apply: () => upd.forEach(([l, r]) => l.roster = r) };
+}
+async function stuSave(id) {
+  const s = S.students.find(x => x.id === id); if (!s) return;
+  const name = $('#se-name').value.trim().replace(/\s+/g, ' '), no = parseInt($('#se-no').value, 10), classId = $('#se-cls').value;
+  if (!name || !(no > 0)) { toast('กรุณาใส่ชื่อ-สกุล และเลขที่ให้ถูกต้อง'); return; }
+  const dup = S.students.find(x => x.id !== id && x.classId === classId && x.no === no);
+  if (dup) { toast('เลขที่ ' + no + ' ของห้อง ' + className(classId) + ' ซ้ำกับ ' + dup.name); return; }
+  const moved = classId !== s.classId, co = S.cohort[id], cls = className(classId), ops = [{ op: 'set', p: P('students') + '/' + id, o: { name, no, classId } }];
+  if (co) ops.push({ op: 'set', p: P('cohort') + '/' + id, o: { name, no, classId } });
+  // ย้ายห้อง: เอาออกจากลิงก์ห้องเดิม แล้วใส่ในลิงก์ของห้องใหม่ (ลิงก์ที่ช่วงเลขที่ตรงกัน)
+  const target = {};
+  if (moved) ['pre', 'mid', 'post'].forEach(t => { const ls = S.links.filter(l => l.type === t && l.classId === classId).sort((a, b) => (a.from || 0) - (b.from || 0)); const l = ls.find(l => (!l.from || no >= l.from) && (!l.to || no <= l.to)) || ls[ls.length - 1]; if (l && (t !== 'mid' || co)) target[l.id] = true; });
+  const L = stuLinkOps((l, ro) => {
+    const has = ro.some(r => r.sid === id);
+    const leaving = has && moved && (l.classId ? l.classId !== classId : l.grade && l.grade !== gradeOf(classId));
+    if (leaving) return ro.filter(r => r.sid !== id);
+    if (has) return ro.map(r => { if (r.sid !== id) return r; const n = Object.assign({}, r, { name, classId }); if ('cno' in r) n.cno = no; else n.no = no; if ('cls' in r) n.cls = cls; return n; }).sort((a, b) => l.classId ? a.no - b.no : 0);
+    if (target[l.id]) return [...ro, { sid: id, no, name, classId }].sort((a, b) => a.no - b.no);
+    if (moved && co && l.type === 'mon' && l.grade === gradeOf(classId)) return [...ro, { sid: id, no: Math.max(0, ...ro.map(r => r.no)) + 1, cno: no, name, classId, cls, issue: co.issue }];
+    return ro;
+  });
+  await D.batch(ops.concat(L.ops)); L.apply(); closeModal(); S.sel = null; await loadAll(); render(); toast('บันทึกข้อมูลนักเรียนแล้ว');
+}
+function stuDelete(ids) {
+  const set = new Set(ids), list = S.students.filter(s => set.has(s.id)); if (!list.length) return;
+  const rated = Object.values(S.ratings).filter(r => set.has(r.sid)).length, logged = Object.values(S.logs).filter(r => set.has(r.sid)).length;
+  const who = list.length === 1 ? '<b>' + esc(list[0].name) + '</b> (' + esc(className(list[0].classId)) + ' เลขที่ ' + list[0].no + ')' : 'นักเรียน <b>' + list.length + '</b> คน';
+  ask(`ลบ ${who}?<br><span class="small">จะลบชื่อ ผลประเมิน ${rated} รายการ บันทึกติดตาม ${logged} รายการ และการอยู่ในกลุ่ม Red Zone · <b>กู้คืนไม่ได้</b> (ส่งออกข้อมูลเก็บไว้ก่อนได้ที่ ข้อมูล ส่งออก ล้างข้อมูล)</span>`, async () => {
+    const ops = [];
+    list.forEach(s => { ops.push({ op: 'del', p: P('students') + '/' + s.id }); if (S.cohort[s.id]) ops.push({ op: 'del', p: P('cohort') + '/' + s.id }); });
+    Object.values(S.ratings).filter(r => set.has(r.sid)).forEach(r => ops.push({ op: 'del', p: P('ratings') + '/' + r.id }));
+    Object.values(S.logs).filter(r => set.has(r.sid)).forEach(r => ops.push({ op: 'del', p: P('logs') + '/' + r.id }));
+    S.obs.forEach(o => { if (!Object.keys(o.marks || {}).some(k => set.has(k))) return; const d = Object.assign({}, o, { marks: Object.fromEntries(Object.entries(o.marks).filter(([k]) => !set.has(k))) }); delete d.id; ops.push({ op: 'set', p: P('obs') + '/' + o.id, o: d, replace: true }); });
+    const L = stuLinkOps((l, ro) => ro.filter(r => !set.has(r.sid)));
+    await D.batch(ops.concat(L.ops)); S.sel = null; await loadAll(); render(); toast('ลบข้อมูลนักเรียนแล้ว ' + list.length + ' คน');
+  }, 'ลบข้อมูล');
+}
+// ใช้ตอนนำเข้า: ห้อง+เลขที่ตรงกับคนเดิม = อัปเดตคนเดิม (แม้รหัสเดิมจะไม่ตรง เพราะเคยแก้เลขที่หรือย้ายห้อง) ไม่ทับคนอื่น
+function stuIdFor(classId, no, used) {
+  const old = S.students.find(s => s.classId === classId && s.no === no); let id = old ? old.id : classId + '-' + String(no).padStart(2, '0');
+  if (!old) { const taken = x => used.has(x) || S.students.some(s => s.id === x); while (taken(id)) id = classId + '-' + String(no).padStart(2, '0') + '-' + uid(4); }
+  used.add(id); return id;
 }
 function dlTemplate() {
   const rows = [['ชั้น/ห้อง', 'เลขที่', 'ชื่อ-สกุล', 'ครูประจำชั้น'], ['ม.1/1', 1, 'เด็กชายตัวอย่าง หนึ่ง', 'นายวิทยา ใหม่คามิ, นางสาววิไลจิตร จันแจ้ง'], ['ม.1/1', 2, 'เด็กหญิงตัวอย่าง สอง', 'นายวิทยา ใหม่คามิ, นางสาววิไลจิตร จันแจ้ง'], ['ม.2/1', 1, 'เด็กชายตัวอย่าง สาม', 'นายเดชา วงศ์เจริญ']];
@@ -526,17 +599,17 @@ async function readRosterFile(file) {
   $('#ros-prev').innerHTML = out.length ? `<div class="card hint ok" style="margin-top:10px">พบนักเรียน <b>${out.length}</b> คน ใน <b>${Object.keys(by).length}</b> ห้อง: ${Object.entries(by).map(([k, v]) => esc(k) + ' (' + v + ')').join(' · ')}${bad.length ? `<br><span class="mute">ข้ามแถวที่ข้อมูลไม่ครบหรือซ้ำ: แถว ${bad.slice(0, 15).join(', ')}${bad.length > 15 ? '…' : ''}</span>` : ''}<div class="tw prev"><table><tr><th>ห้อง</th><th>เลขที่</th><th>ชื่อ-สกุล</th><th>ครู</th></tr>${out.slice(0, 8).map(x => `<tr><td>${esc(x.cn)}</td><td>${x.no}</td><td>${esc(x.name)}</td><td>${esc(x.teacher)}</td></tr>`).join('')}</table></div><div class="row" style="margin-top:8px"><button class="pri" onclick="commitRoster()">ยืนยันนำเข้า ${out.length} คน</button></div></div>` : '<div class="card hint warn" style="margin-top:10px">ไม่พบแถวที่ถูกต้อง ตรวจว่าใช้ไฟล์ตาม template</div>';
 }
 async function commitRoster() {
-  if (!ROS_PENDING || !ROS_PENDING.length) return; const ops = [], cls = {};
-  ROS_PENDING.forEach(x => { const classId = slug(x.cn), id = classId + '-' + String(x.no).padStart(2, '0'); cls[classId] = cls[classId] || { name: x.cn }; if (x.teacher) { cls[classId].teachers = x.teacher; const hr = matchTeachers(x.teacher); if (hr.length) cls[classId].homeroom = hr; } ops.push({ op: 'set', p: P('students') + '/' + id, o: { no: x.no, name: x.name, classId } }); });
+  if (!ROS_PENDING || !ROS_PENDING.length) return; const ops = [], cls = {}, used = new Set();
+  ROS_PENDING.forEach(x => { const classId = slug(x.cn), id = stuIdFor(classId, x.no, used); cls[classId] = cls[classId] || { name: x.cn }; if (x.teacher) { cls[classId].teachers = x.teacher; const hr = matchTeachers(x.teacher); if (hr.length) cls[classId].homeroom = hr; } ops.push({ op: 'set', p: P('students') + '/' + id, o: { no: x.no, name: x.name, classId } }); });
   Object.entries(cls).forEach(([id, o]) => ops.push({ op: 'set', p: P('classes') + '/' + id, o }));
   const n = ROS_PENDING.length; ROS_PENDING = null; await D.batch(ops); await loadAll(); render(); toast('นำเข้า ' + n + ' คน');
 }
 async function importRosterText() {
-  const lines = $('#ros-txt').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean), ops = [], cls = new Set(), seen = new Set(); let n = 0;
+  const lines = $('#ros-txt').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean), ops = [], cls = new Set(), seen = new Set(), used = new Set(); let n = 0;
   for (const l of lines) {
     const p = l.split(/\t|,|;/).map(x => x.trim()); if (p.length < 3 || !/^\d+$/.test(p[0])) continue;
-    const no = +p[0], name = p[1], cn = p.slice(2).join(' ').trim(), classId = slug(cn), id = classId + '-' + String(no).padStart(2, '0');
-    if (!name || !cn || seen.has(id)) continue; seen.add(id); cls.add(cn);
+    const no = +p[0], name = p[1], cn = p.slice(2).join(' ').trim(), classId = slug(cn), key = classId + '-' + no;
+    if (!name || !cn || seen.has(key)) continue; seen.add(key); cls.add(cn); const id = stuIdFor(classId, no, used);
     ops.push({ op: 'set', p: P('students') + '/' + id, o: { no, name, classId } }); n++;
   }
   cls.forEach(cn => ops.push({ op: 'set', p: P('classes') + '/' + slug(cn), o: { name: cn } }));
