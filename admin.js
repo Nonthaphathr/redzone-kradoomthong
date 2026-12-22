@@ -290,7 +290,7 @@ function cohortHTML() {
   const mat = grades.map(g => [g, IK.map(k => onAll(k).filter(r => gradeOf(r.st.classId) === g).length)]);
   const item = (r, k) => { const s = S.sel[r.st.id], multi = r.reds.length > 1;
     return `<label class="citem ${s.on ? 'on' : ''}${multi ? ' drag' : ''}" ${multi ? `draggable="true" ondragstart="dragStart(event,'${r.st.id}','${r.reds.join(',')}')" ondragend="dragEnd()" title="ลากไปวางในประเด็นอื่นที่นักเรียนคนนี้แดงได้"` : ''}>${multi ? '<span class="grip">⠿</span>' : ''}<input type="checkbox" ${s.on ? 'checked' : ''} onchange="S.sel['${r.st.id}'].on=this.checked;render()">
-     <span class="cn"><b>${esc(r.st.name)}</b><span class="small mute">${esc(className(r.st.classId))} เลขที่ ${r.st.no}${multi ? ' · <span class="chip r" title="แดงหลายประเด็น">แดง ' + r.reds.length + ' ประเด็น</span>' : ''}${r.concern && r.concern !== 'none' ? ' · ครูห่วง: ' + ISS[r.concern].name : ''}</span></span>
+     <span class="cn"><b>${esc(r.st.name)}</b><span class="small mute">${esc(className(r.st.classId))} เลขที่ ${r.st.no}${multi ? ' · <span class="chip r" title="นักเรียนคนนี้แดง ' + r.reds.length + ' ประเด็น อยู่ในคอลัมน์นี้คอลัมน์เดียว (1 คน 1 ประเด็น) ลากหรือเลือกท้ายชื่อเพื่อย้ายได้">แดงอีก: ' + r.reds.filter(x => x !== k).map(x => ISS[x].name).join(', ') + '</span>' : ''}${r.concern && r.concern !== 'none' ? ' · ครูห่วง: ' + ISS[r.concern].name : ''}</span></span>
      <span class="cs">${r.sc[k]}<small>/9</small></span>
      ${multi ? `<select class="cmv" title="ย้ายประเด็น" onclick="event.stopPropagation()" onchange="S.sel['${r.st.id}'].issue=this.value;render()">${ISSUES.filter(I => r.reds.includes(I.k) || I.k === s.issue).map(I => `<option value="${I.k}" ${s.issue === I.k ? 'selected' : ''}>${I.name}</option>`).join('')}</select>` : ''}</label>`; };
   const col = I => { const list = vis.filter(r => S.sel[r.st.id].issue === I.k).sort((a, b) => gradeOf(a.st.classId).localeCompare(gradeOf(b.st.classId), 'th', { numeric: true }) || a.sc[I.k] - b.sc[I.k] || a.st.no - b.st.no);
@@ -610,14 +610,14 @@ function demoV(k, mi, rnd) {   // ค่าดิบตัวอย่างจ�
   if (k === 'c') { v.k131 = { t0: { x: r(3) + mi * 2 } }; v.k132 = { t0: { d: 4, k: Math.min(4, 1 + r(2) + mi) } }; }
   return { k: kpiPasses(k, v, { volH: 0 }), v };
 }
-async function seedDemo(level) {
+async function seedDemo(level) { let NAMEI = 0;
   let seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
   const names = ['สมชาย', 'สมหญิง', 'ธนากร', 'พิมพ์ใจ', 'ภูมิพัฒน์', 'ชลธิชา', 'วีรภัทร', 'อรปรียา', 'กิตติพงษ์', 'นิภาพร', 'ปรเมศวร์', 'ศิริพร', 'เอกชัย', 'รัตนาภรณ์', 'ณัฐวุฒิ', 'กมลชนก', 'อนุชา', 'สุพัตรา', 'จักรกฤษณ์', 'มณีรัตน์'];
   const cls = [['ม.1/1', 22], ['ม.2/1', 20], ['ม.3/1', 21], ['ม.4/1', 20], ['ม.5/1', 18], ['ม.6/1', 19]], ops = [];
   const rate = (round, sid, classId, bias, linkId, by, items) => ops.push({ op: 'set', p: P('ratings') + '/' + round + '_' + sid, o: { round, sid, classId, items, concern: '', by, linkId, at: Date.now() }, replace: true });
   const roster = {};
   cls.forEach(([cn, n]) => { const classId = slug(cn); ops.push({ op: 'set', p: P('classes') + '/' + classId, o: { name: cn, homeroom: [DEF.teachers[2 + (cls.findIndex(x => x[0] === cn) * 2) % 13].name, DEF.teachers[3 + (cls.findIndex(x => x[0] === cn) * 2) % 12].name] } }); roster[classId] = [];
-    for (let i = 1; i <= n; i++) { const id = classId + '-' + String(i).padStart(2, '0'), name = (i % 2 ? 'เด็กชาย' : 'เด็กหญิง') + names[(i * 7 + cn.length) % names.length] + ' ' + names[(i * 3) % names.length] + 'พงศ์'; ops.push({ op: 'set', p: P('students') + '/' + id, o: { no: i, name, classId } }); roster[classId].push({ sid: id, no: i, name, classId }); } });
+    for (let i = 1; i <= n; i++) { const id = classId + '-' + String(i).padStart(2, '0'), gi = NAMEI++, name = (gi % 2 ? 'เด็กหญิง' : 'เด็กชาย') + names[gi % names.length] + ' ' + names[(gi + 1 + Math.floor(gi / names.length)) % names.length] + 'พงศ์'; ops.push({ op: 'set', p: P('students') + '/' + id, o: { no: i, name, classId } }); roster[classId].push({ sid: id, no: i, name, classId }); } });
   const lid = {}; S.students = []; cls.forEach(([cn]) => { const classId = slug(cn), co = ops.find(o => o.p === P('classes') + '/' + classId).o; S.students = roster[classId].map(r => ({ id: r.sid, no: r.no, name: r.name, classId })); linkDocs('pre', { id: classId, name: cn, homeroom: co.homeroom }, 'hr').forEach((d, i) => { const id = 'demo' + classId.replace(/[^a-z0-9]/gi, '') + 'pre' + i; d.roster.forEach(r => lid[r.sid] = id); ops.push({ op: 'set', p: P('links') + '/' + id, o: d, replace: true }); }); });
   const gen = (risk) => { const items = {}; ISSUES.forEach(I => { const weak = rnd() < risk; I.items.forEach(it => { items[it.id] = weak ? Math.floor(rnd() * 2.2) : 1 + Math.floor(rnd() * 3); }); }); return items; };
   const pre = {};
