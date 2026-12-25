@@ -37,9 +37,9 @@ function webToolBody(sid, K, ti, t, r, direct) {
 function tRub(sid, K, ti, ci, v) {
   const r = tRaw(sid, K, ti), t = toolsOf(codeOfKey(K))[ti];
   if (!Array.isArray(r.s)) r.s = [null, null, null, null, null];
-  r.s[ci] = v; delete r.tot; r.at = T.month; rubApply(t, r); render();
+  r.s[ci] = v; delete r.tot; r.at = T.month; rubApply(t, r); tPaint(sid);
 }
-function tNone(sid, K, ti, xi) { const r = tRaw(sid, K, ti); r.l = r.l === xi ? null : xi; delete r.s; delete r.tot; r.at = T.month; render(); }
+function tNone(sid, K, ti, xi) { const r = tRaw(sid, K, ti); r.l = r.l === xi ? null : xi; delete r.s; delete r.tot; r.at = T.month; tPaint(sid); }
 const codeOfKey = K => ISSUES.flatMap(i => i.kpis).find(q => kk(q.code) === K).code;
 
 /* ---------- สลับโหมด ---------- */
@@ -188,6 +188,10 @@ function printTools(all) {
   showPrint(all ? 'เครื่องมือ KPI ทั้งหมดของกลุ่มนี้' : 'เครื่องมือ KPI', pages);
 }
 async function showExample(kind, i) {
+  if (!document.getElementById('hw-font')) {   // ฟอนต์ลายมือ โหลดเฉพาะตอนดูตัวอย่าง
+    const l = document.createElement('link'); l.id = 'hw-font'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Playpen+Sans+Thai:wght@400;600&display=swap';
+    await new Promise(res => { l.onload = l.onerror = res; setTimeout(res, 4000); document.head.appendChild(l); });
+  }
   try { await document.fonts.load("16px 'Playpen Sans Thai'", 'ตัวอย่าง123'); } catch (e) { }
   const pages = kind === 'pre' ? preSheet(SAMPLE, 'ม.2 (ข้อมูลสมมติ)', 'ก่อนกิจกรรม', true) : kind === 'subj' ? subjSheet(i, SAMPLE, 'ม.2 (ข้อมูลสมมติ)', true) : (x => toolSheet(x.q, x.t, SAMPLE, 'ม.2 (ข้อมูลสมมติ)', true))(allTools()[i]);
   showPrint('ตัวอย่างการกรอกเครื่องมือ (ชื่อและคะแนนสมมติ)', pages);

@@ -6,11 +6,15 @@
 const T = { link: null, ratings: {}, logs: {}, subj: [], subjErr: '', view: qs.get('view') || 'kpi', draft: {}, open: null, name: LS.get('rz_tname') || '', mode: LS.get('rz_mode') === 'paper' ? 'paper' : 'web', dirty: {}, ptool: '', from: '', to: '', hide: false, month: '', err: '', preview: false };
 
 async function bootTeacher() {
-  try { await loadSettings(); } catch (e) { }
+  // โหลดตั้งค่าและลิงก์พร้อมกัน (ลิงก์ระบุปีมาแล้ว)
+  const settings = loadSettings().catch(() => { });
+  let early = null;
+  if (+FY_URL && D) { S.fy = +FY_URL; early = D.get(P('links') + '/' + TOKEN); early.catch(() => { }); }
+  await settings;
   applyBrand();
   if (!D) { T.err = A.err || 'เชื่อมต่อฐานข้อมูลไม่ได้'; return; }
   try {
-    T.link = await D.get(P('links') + '/' + TOKEN);
+    T.link = await (early || D.get(P('links') + '/' + TOKEN));
     if (!T.link) { T.err = 'ไม่พบลิงก์นี้ หรือแอดมินปิดลิงก์แล้ว'; return; }
     T.link.id = TOKEN;
     if (T.link.teacher && !T.link.grade) T.name = T.link.teacher;
@@ -23,8 +27,9 @@ async function bootTeacher() {
 async function teacherReload() {
   const lk = T.link.id || TOKEN;
   if (T.link.type === 'mon') {
+    const subj = D.list(P('subj'), ['linkId', lk]).then(x => [x, ''], e => [[], 'ยังอ่านใบย่อยไม่ได้ แอดมินต้องเผยแพร่กฎฐานข้อมูลชุดใหม่ (' + (e.code || e.message) + ')']);
     T.logs = Object.fromEntries((await D.list(P('logs'), ['linkId', lk])).map(r => [r.id, r]));
-    try { T.subj = await D.list(P('subj'), ['linkId', lk]); T.subjErr = ''; } catch (e) { T.subj = []; T.subjErr = 'ยังอ่านใบย่อยไม่ได้ แอดมินต้องเผยแพร่กฎฐานข้อมูลชุดใหม่ (' + (e.code || e.message) + ')'; }
+    [T.subj, T.subjErr] = await subj;
   }
   else T.ratings = Object.fromEntries((await D.list(P('ratings'), ['linkId', lk])).map(r => [r.id, r]));
 }
@@ -41,7 +46,8 @@ const tDraft = sid => T.draft[tKey(sid)] || (T.draft[tKey(sid)] = (() => {
     if (!r) carryForward(sid, sIssue(s), v);
     return { v, old: r && !r.v ? r.k : null, action: r ? r.action : '', note: r ? r.note : '' };
   }
-  return { items: r ? Object.assign({}, r.items) : {}, concern: r ? r.concern : '' };
+  // ยังไม่เคยบันทึก: ตั้งคะแนนเริ่มต้นเป็น 3 ไว้ให้ครูปรับลง (ยังไม่นับว่าประเมินจนกว่าจะกดบันทึก และต้องเลือกประเด็นที่ห่วงก่อน)
+  return { items: r ? Object.assign({}, r.items) : Object.fromEntries(ISSUES.flatMap(I => I.items.map(it => [it.id, 3]))), concern: r ? r.concern : '' };
 })());
 const tLevels = sid => { const s = T.link.roster.find(x => x.sid === sid); return kpiPasses(sIssue(s), tDraft(sid).v); };
 // ยกยอดผลจากเดือนก่อน: เครื่องมือที่วัดครั้งเดียว/วัดไม่ทุกเดือน ไม่ต้องกรอกซ้ำ (ยกเว้นเวรที่นับใหม่ทุกเดือน) · r.at = เดือนที่วัดจริง
@@ -82,12 +88,24 @@ function tCard(s, mon) {
   const rec = tRec(s.sid), open = T.open === s.sid, d = open ? tDraft(s.sid) : null;
   const by = rec ? esc(rec.by || '') : '';
   return `<details class="tcard ${rec ? 'done' : ''}" ${open ? 'open' : ''}>
-   <summary onclick="event.preventDefault();T.open=${open ? 'null' : `'${s.sid}'`};render();${open ? '' : `setTimeout(()=>document.getElementById('c-${s.sid}')&&document.getElementById('c-${s.sid}').scrollIntoView({block:'start'}),30)`}" id="c-${s.sid}">
+   <summary onclick="event.preventDefault();tOpen('${s.sid}')" id="c-${s.sid}">
     <span class="no">${s.no}</span><span class="grow"><b>${esc(s.name)}</b>${mon ? `<div class="small mute">${esc(s.cls || '')}${s.cno ? ' เลขที่ ' + s.cno : ''} · <span style="color:${ISS[sIssue(s)].color}">${esc(ISS[sIssue(s)].name)}</span></div>` : ''}</span>
     ${rec ? `<span class="chip g">✓ ${by || 'บันทึกแล้ว'}</span>` : '<span class="chip n">ยังไม่บันทึก</span>'}</summary>
    ${open ? `<div class="tbody">${mon ? monBody(s, d) : rateBody(s, d)}
      <div class="row" style="margin-top:14px"><button class="pri" onclick="tSave('${s.sid}')" ${tComplete(s.sid) ? '' : 'disabled'}>บันทึกและไปคนถัดไป</button>${tComplete(s.sid) ? '' : `<span class="small mute">${mon ? 'กรอกผลอย่างน้อย 1 KPI' : 'ตอบให้ครบ 9 ข้อและเลือกประเด็นที่ห่วง'}</span>`}</div></div>` : ''}
   </details>`;
+}
+// วาดใหม่เฉพาะการ์ดของนักเรียนคนเดียว ไม่วาดทั้งหน้า (หน้าไม่กระตุกบนมือถือ)
+function tPaint(sid) {
+  const e = document.getElementById('c-' + sid), s = e && (T.link.roster || []).find(x => x.sid === sid);
+  if (!s) { render(); return; }
+  e.parentNode.outerHTML = tCard(s, T.link.type === 'mon');
+}
+function tOpen(sid) {
+  const prev = T.open; T.open = prev === sid ? null : sid;
+  if (prev && prev !== sid) tPaint(prev);
+  tPaint(sid);
+  if (T.open) { const e = document.getElementById('c-' + sid); e && e.scrollIntoView({ block: 'start' }); }
 }
 function rateBody(s, d) {
   return ISSUES.map(I => `<div class="ihd" style="--ic:${I.color}">ประเด็น ${esc(I.name)}</div>` + I.items.map((it, i) => `<div class="q"><div class="qt">${i + 1}. ${esc(it.t)}</div><div class="qk">เชื่อมกับ KPI ${esc(it.kpi)} · ตรวจเทียบ: ${esc(it.ev)}</div>
@@ -120,15 +138,15 @@ function monBody(s, d) {
 }
 const tRaw = (sid, K, ti) => { const v = tDraft(sid).v; v[K] = v[K] || {}; return (v[K]['t' + ti] = v[K]['t' + ti] || {}); };
 function tNum(sid, K, ti, f, val) { const r = tRaw(sid, K, ti); r[f] = val === '' ? null : +val; r.at = T.month; const e = document.getElementById(`cf-${sid}-${K}-${ti}`); if (e) e.remove(); tLvPaint(sid); }
-function tLv(sid, K, ti, xi) { const r = tRaw(sid, K, ti); r.l = r.l === xi ? null : xi; r.at = T.month; render(); }
+function tLv(sid, K, ti, xi) { const r = tRaw(sid, K, ti); r.l = r.l === xi ? null : xi; r.at = T.month; tPaint(sid); }
 function tLvPaint(sid) {
   const s = T.link.roster.find(x => x.sid === sid), I = ISS[sIssue(s)], lv = tLevels(sid);
   I.kpis.forEach(q => toolsOf(q.code).forEach((t, ti) => { const e = document.getElementById(`tl-${sid}-${kk(q.code)}-${ti}`); if (!e) return; const l = toolPass(t, ((tDraft(sid).v[kk(q.code)] || {})['t' + ti])); e.className = pfCls(l); e.textContent = pfTxt(l, '-'); }));
   lv.forEach((l, i) => { const e = document.getElementById(`lv-${sid}-${i}`); if (e) { e.className = pfCls(l); e.textContent = pfTxt(l, 'ยังไม่กรอก'); } });
   const b = document.querySelector(`#c-${sid}`) && document.querySelector(`#c-${sid}`).parentNode.querySelector('.tbody button.pri'); if (b) b.disabled = !tComplete(sid);
 }
-function tSet(sid, id, v) { tDraft(sid).items[id] = v; render(); }
-function tConcern(sid, k) { tDraft(sid).concern = k; render(); }
+function tSet(sid, id, v) { tDraft(sid).items[id] = v; tPaint(sid); }
+function tConcern(sid, k) { tDraft(sid).concern = k; tPaint(sid); }
 function tText(sid, f, v) { tDraft(sid)[f] = v; }
 async function tStore(sid) {   // ใช้ทั้งโหมดบนเว็บและโหมดกระดาษ
   const L = T.link, s = L.roster.find(x => x.sid === sid), d = tDraft(sid), now = Date.now();

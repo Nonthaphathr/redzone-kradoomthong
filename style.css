@@ -169,7 +169,7 @@ tr.hl td{background:#f0fdfa}
 @keyframes swf{from{opacity:0}}@keyframes swp{from{transform:scale(.7);opacity:0}}@keyframes swd{to{stroke-dashoffset:0}}
 @keyframes sws{25%{transform:rotate(-10deg)}75%{transform:rotate(10deg)}}@keyframes swt{from{transform:translateX(40px);opacity:0}}@keyframes swbar{from{width:100%}to{width:0}}
 /* loading */
-.rz-loader{position:fixed;inset:0;background:rgba(248,250,252,.55);backdrop-filter:blur(2px);display:grid;place-items:center;z-index:190;animation:swf .2s}
+.rz-loader{position:fixed;inset:0;background:rgba(248,250,252,.55);display:grid;place-items:center;z-index:190;animation:swf .2s}
 .rz-loader.out{opacity:0;transition:opacity .18s}
 .rz-ld-box{background:#fff;border-radius:16px;padding:20px 28px;box-shadow:0 12px 32px rgba(0,0,0,.15);display:flex;flex-direction:column;align-items:center;gap:10px}
 .rz-ld-t{color:#0f766e;font-weight:600}
