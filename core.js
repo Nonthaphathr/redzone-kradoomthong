@@ -320,7 +320,7 @@ function kpiGroup() {
   return ISSUES.map(I => { const cs = Object.values(S.cohort).filter(c => c.issue === I.k), ks = cs.map(c => kpiOf(c.sid));
     return { I, n: cs.length, rows: I.kpis.map((q, i) => { const have = ks.filter(x => x && x.k[i] != null); return { q, m: have.length, p: have.filter(x => x.k[i] === 1).length }; }), ok: ks.filter(x => x && x.ok).length }; });
 }
-const STATUS = { ok: ['ขยับและยืนยันแล้ว', 'g'], review: ['ขยับ แต่ยังไม่ผ่าน KPI (ทบทวน)', 'y'], nokpi: ['ขยับ รอหลักฐาน KPI', 'b'], same: ['ยังไม่ขยับ', 'r'], down: ['ลดลง', 'r'], wait: ['รอประเมินหลัง', 'n'] };
+const STATUS = { ok: ['สำเร็จ', 'g'], review: ['รอทบทวน (โซนดีขึ้น แต่ KPI ไม่ถึง)', 'y'], nokpi: ['โซนดีขึ้น รอหลักฐาน KPI', 'b'], same: ['คงที่', 'r'], down: ['ลดลง', 'r'], wait: ['รอประเมินหลัง', 'n'] };
 
 /* ---------- แบรนด์ (โลโก้/ไอคอน) ---------- */
 function applyBrand() {

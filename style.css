@@ -220,3 +220,17 @@ label.cgh .gchk{width:18px;height:18px;flex:none;accent-color:var(--ic,#0f766e)}
 .stulist{max-height:440px;overflow:auto;margin-top:8px}
 .stulist th{position:sticky;top:0;background:#fff;z-index:1}
 .stu-act{white-space:nowrap;text-align:right}
+
+/* โหมดประเมินบนเว็บ / กระดาษ */
+.modes{align-items:center;flex-wrap:wrap}.modes a{margin-left:auto}
+.rubq{margin:10px 0}.rubt{font-size:14.5px;font-weight:600;margin-bottom:4px}
+.rubo{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.rubo button{background:#fff;color:var(--ink);border:1px solid var(--line);padding:6px;display:flex;flex-direction:column;align-items:center;gap:2px;justify-content:flex-start}
+.rubo button b{font-family:'Kanit';font-size:18px}.rubo button small{font-size:12.5px;line-height:1.35;font-weight:400}.rubo button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+@container (max-width:560px){.rubo{grid-template-columns:repeat(2,1fr)}}
+.rubsum{font-weight:600}.rubhow>summary{cursor:pointer;color:var(--mute)}
+.grid-in input{width:40px;text-align:center;padding:6px 2px}.grid-in input.w{width:74px}.grid-in select{min-width:90px}.grid-in td,.grid-in th{padding:4px 3px}.grid-in td.nm{min-width:150px}
+.prub td{font-size:11.5px;vertical-align:top;text-align:left}.pitems{margin-bottom:8px}.pitems td{font-size:12px;padding:2px 5px}
+#qrprint .paper{padding:16px 0}
+.btnlink{display:inline-block;padding:9px 16px;border-radius:10px;background:var(--pri);color:#fff;text-decoration:none;font-weight:600}
+@media print{#qrprint .paper{padding:0}}
+.kf.tool .row{flex-wrap:wrap!important}
