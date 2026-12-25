@@ -74,7 +74,7 @@ function homeHTML() {
   return `<div class="stats">${tile(S.students.length + '<small>คน · ' + S.classes.length + ' ห้อง</small>', 'นักเรียนในทะเบียน', '#0f766e')}${tile(done + '<small>คน · ' + pct(done, S.students.length) + '%</small>', 'ประเมินก่อนแล้ว', '#14b8a6')}${tile(coh + '<small>คน</small>', 'กลุ่ม Red Zone ที่ยืนยัน', '#dc2626')}${tile(post + '<small>คน</small>', 'ประเมินหลังแล้ว', '#db2777')}</div>
   <div class="grid g3">
    <div class="card issue" style="--ic:#0f766e"><h3>ขั้น 1 วิเคราะห์เรดโซน</h3><p class="small">ครูที่ปรึกษาประเมินนักเรียนทุกคนด้วยแบบสั้น 9 ข้อ ระบบแบ่งเขียว/เหลือง/แดงรายประเด็น และจัดนักเรียนเข้าประเด็นเดียว</p><button class="pri" onclick="setTab('s1')">ไปขั้น 1</button></div>
-   <div class="card issue" style="--ic:#2563eb"><h3>ขั้น 2 ติดตามเรดโซน</h3><p class="small">ครูผู้รับผิดชอบ KPI จัดกิจกรรม ให้คะแนนตามเครื่องมือ และส่งหลักฐานให้ครูที่ปรึกษา ครูที่ปรึกษาสังเกตและกรอก KPI บนเว็บรายเดือน พร้อมตรวจกลางทาง</p><button class="pri" onclick="setTab('s2')">ไปขั้น 2</button></div>
+   <div class="card issue" style="--ic:#2563eb"><h3>ขั้น 2 ติดตามเรดโซน</h3><p class="small">ครูผู้รับผิดชอบ KPI จัดกิจกรรม ให้คะแนนตามเครื่องมือ และส่งหลักฐานให้ครูที่ปรึกษา ครูที่ปรึกษากรอก KPI บนเว็บรายเดือน พร้อมตรวจกลางทาง</p><button class="pri" onclick="setTab('s2')">ไปขั้น 2</button></div>
    <div class="card issue" style="--ic:#db2777"><h3>ขั้น 3 ประเมินตัดสินเรดโซน</h3><p class="small">ประเมินซ้ำด้วยข้อคำถามชุดเดิมรวมกับหลักฐาน KPI แล้วนับว่ากลุ่มแดงขยับกี่คน คิดเป็นร้อยละเท่าไร</p><button class="pri" onclick="setTab('s3')">ไปขั้น 3</button></div></div>
   <div class="card"><h3>รายการเตรียมความพร้อม</h3>${setup.map(([ok, t, a, b]) => `<div class="row" style="padding:4px 0"><span class="chip ${ok ? 'g' : 'n'}">${ok ? '✓' : '○'}</span><span class="grow">${t}</span>${ok ? '' : `<button class="sm" onclick="S.subs['${a}']='${b}';setTab('${a}')">ไปทำ</button>`}</div>`).join('')}</div>
   <div class="row noprint"><button class="ghost" onclick="reload()">🔄 โหลดข้อมูลล่าสุด</button>${DEMO ? '<button class="ghost" onclick="seedDemo(1).then(()=>render())">สร้างข้อมูลตัวอย่าง (ก่อนกิจกรรม)</button><button class="ghost" onclick="seedDemo(2).then(()=>render())">ตัวอย่างครบทุกขั้น</button>' : ''}</div>`;
@@ -93,7 +93,7 @@ function linkForm(type) {
   const mon = type === 'mon';
   if (mon) { const gs = cohortGrades();
     return `<div class="card"><h3>ออกลิงก์ติดตามรายระดับชั้นให้ครูที่ปรึกษา</h3>
-    <p class="small">ระบบสร้าง <b>1 ลิงก์ต่อ 1 ระดับชั้น</b> รวมนักเรียน Red Zone ทุกประเด็นในชั้นนั้น ส่งให้ครูที่ปรึกษาของระดับชั้นนั้นใช้ร่วมกัน ในลิงก์มี 3 ส่วน: <b>บันทึก KPI รายเดือน</b> (กรอกตัวเลขจากเอกสาร ระบบแปลงระดับให้) · <b>บันทึกสังเกตกิจกรรม</b> (ถือไปสังเกตขณะครูผู้รับผิดชอบจัดกิจกรรม) · <b>โหมดกระดาษ A4</b> (พิมพ์เครื่องมือแล้วกรอกผล)</p>
+    <p class="small">ระบบสร้าง <b>1 ลิงก์ต่อ 1 ระดับชั้น</b> รวมนักเรียน Red Zone ทุกประเด็นในชั้นนั้น ส่งให้ครูที่ปรึกษาของระดับชั้นนั้นใช้ร่วมกัน ในลิงก์มี 3 ส่วน: <b>บันทึก KPI รายเดือน</b> (กรอกตัวเลขจากเอกสาร ระบบแปลงระดับให้) · <b>ใบย่อยครูประจำวิชา</b> (ส่งลิงก์ต่อให้ครูผู้สอน) · <b>โหมดกระดาษ A4</b> (พิมพ์เครื่องมือแล้วกรอกผล)</p>
     <div class="row">${gs.map(g => `<span class="chip ${S.links.some(l => l.type === 'mon' && l.grade === g) ? 'g' : 'n'}">${esc(g)} · ${Object.values(S.cohort).filter(c => gradeOf(c.classId) === g).length} คน</span>`).join('')}</div>
     <div class="row" style="margin-top:10px"><button class="pri" onclick="bulkGradeLinks()">⚡ ออกลิงก์ติดตามทุกระดับชั้น</button><span class="small mute">ระดับชั้นที่มีลิงก์อยู่แล้วจะข้าม ถ้าเปลี่ยนกลุ่ม Red Zone ให้ลบลิงก์ชั้นนั้นแล้วกดใหม่</span></div></div>`; }
   const noHR = S.classes.filter(c => !homeroom(c).length).length;
@@ -126,7 +126,7 @@ async function withLinkLock(fn) {   // กันกดซ้ำระหว่�
 }
 const linkKey = l => [l.type, l.classId || '', l.grade || '', l.issue || '', l.from || 0, l.to || 0, l.teacher || ''].join('|');
 function dupGroups() { const g = {}; S.links.forEach(l => (g[linkKey(l)] = g[linkKey(l)] || []).push(l)); return Object.values(g).filter(a => a.length > 1); }
-const linkUse = l => l.type === 'mon' ? Object.values(S.logs).filter(x => x.linkId === l.id).length + S.obs.filter(x => x.linkId === l.id).length : Object.values(S.ratings).filter(x => x.linkId === l.id).length;
+const linkUse = l => l.type === 'mon' ? Object.values(S.logs).filter(x => x.linkId === l.id).length + S.subj.filter(x => x.linkId === l.id).length : Object.values(S.ratings).filter(x => x.linkId === l.id).length;
 function dupPlan() {   // เก็บลิงก์ที่มีข้อมูลผูกอยู่ทั้งหมด ถ้าไม่มีเลยเก็บอันที่สร้างก่อนสุด ลบเฉพาะลิงก์ซ้ำที่ยังไม่มีข้อมูล
   const keep = [], del = [];
   dupGroups().forEach(a => { const used = a.filter(l => linkUse(l) > 0); const k = used.length ? used : [a.slice().sort((x, y) => (x.at || 0) - (y.at || 0))[0]]; a.forEach(l => (k.includes(l) ? keep : del).push(l)); });
@@ -209,9 +209,10 @@ function linksList(types) {
   return (nd ? `<div class="card hint warn">พบลิงก์ซ้ำ ${nd} ลิงก์ (ครู ห้อง และช่วงเลขที่เดียวกัน) <button class="sm" onclick="dupLinksUI()">🧹 ล้างลิงก์ซ้ำ</button></div>` : '') + `<div class="card"><div class="row"><h3 class="grow" style="margin:0">ลิงก์ที่ออกแล้ว (${ls.length})</h3>${types.length === 1 ? `<button class="sm" onclick="copyAllLinks('${types[0]}')">📋 คัดลอกข้อความส่งครูทั้งหมด</button><button class="sm" onclick="qrSheets('${types[0]}')">🖨️ ใบ QR รายห้อง</button>` : ''}</div>
    ${keys.map(k => `<div class="lgrp"><div class="lgh">${esc(k)}</div>${groups[k].sort((a, b) => (a.from || 0) - (b.from || 0)).map(l => { const [d, n] = linkProgress(l); return `<div class="linkrow"><div class="lwho">${l.teacher ? `<b>${esc(tShort(l.teacher))}</b>` : `<b>${esc(l.label || ROUND_NAME[l.type])}</b>`}<div class="small mute">${ROUND_NAME[l.type]}${l.grade ? ' · นักเรียน Red Zone ทั้งระดับชั้น' : l.from || l.to ? ' · เลขที่ ' + (l.from || 1) + '–' + (l.to || 'สุดท้าย') : ' · ทั้งห้อง'}${l.month ? ' · ' + monthLabel(l.month) : ''}</div></div>
     <div class="grow" style="min-width:160px"><div class="pbar"><i style="width:${pct(d, n)}%"></i></div><span class="small mute">${d}/${n} คน</span></div>
-    <div class="row"><button class="sm" onclick="copyLink('${l.id}')">คัดลอก</button><button class="sm ghost" onclick="window.open(linkURL(S.links.find(x=>x.id==='${l.id}')),'_blank')">เปิด</button><button class="sm ghost" onclick="qrLink('${l.id}')">QR</button>${l.type === 'mon' ? `<button class="sm ghost" onclick="window.open(linkURL(S.links.find(x=>x.id==='${l.id}'))+'&view=print','_blank')">📝 แบบกระดาษ</button>` : ''}<button class="sm dng" onclick="delLink('${l.id}')">ลบ</button></div></div>`; }).join('')}</div>`).join('')}</div>`;
+    <div class="row"><button class="sm" onclick="copyLink('${l.id}')">คัดลอก</button><button class="sm ghost" onclick="window.open(linkURL(S.links.find(x=>x.id==='${l.id}')),'_blank')">เปิด</button><button class="sm ghost" onclick="qrLink('${l.id}')">QR</button>${l.type === 'mon' ? `<button class="sm ghost" onclick="window.open(linkURL(S.links.find(x=>x.id==='${l.id}'))+'&view=print','_blank')">📝 แบบกระดาษ</button><button class="sm" onclick="copySubjLink('${l.id}')">ลิงก์ครูประจำวิชา</button>` : ''}<button class="sm dng" onclick="delLink('${l.id}')">ลบ</button></div></div>`; }).join('')}</div>`).join('')}</div>`;
 }
 function copyLink(id) { const l = S.links.find(x => x.id === id); copyPreview('ตัวอย่างข้อความ · ' + linkTitle(l), `${l.teacher ? tShort(l.teacher) : (l.label || 'ครูที่ปรึกษา')} · ${linkTitle(l)} (${(l.roster || []).length} คน)\n${linkURL(l)}`, 'คัดลอกลิงก์แล้ว'); }
+function copySubjLink(id) { const l = S.links.find(x => x.id === id); copyPreview('ข้อความส่งครูประจำวิชา · ' + linkTitle(l), `ใบย่อยสำหรับครูประจำวิชา · ${linkTitle(l)}\nกรอกเฉพาะนักเรียนที่ท่านสอน เดือนละครั้ง\n${linkURL(l)}&view=subject`, 'คัดลอกลิงก์แล้ว'); }
 function qrLink(id) { const u = linkURL(S.links.find(l => l.id === id)); modal('<div id="qrbox" style="display:grid;place-items:center;padding:10px"></div><p class="small mute" style="word-break:break-all">' + esc(u) + '</p>'); if (window.QRCode) new QRCode($('#qrbox'), { text: u, width: 240, height: 240 }); else $('#qrbox').textContent = 'โหลดตัวสร้าง QR ไม่สำเร็จ'; }
 /* ---------- ใบ QR รายห้อง: 1 ห้อง 1 แผ่น มี QR แยกตามครู (ตามลิงก์) สแกนแล้วเห็นนักเรียนของครูคนนั้น ---------- */
 function qrGroups(type) {
@@ -368,17 +369,17 @@ function confirmCohort() {
 /* ---------- ขั้น 2 ---------- */
 function s2HTML() {
   const sub = S.subs.s2, coh = Object.values(S.cohort);
-  const head = `<div class="row"><h2 class="grow">ขั้นติดตามเรดโซน</h2><button class="ghost sm" onclick="reload()">🔄 โหลดใหม่</button></div><p class="mute small">ครูผู้รับผิดชอบ KPI จัดกิจกรรม ให้คะแนนตามเครื่องมือ และส่งหลักฐานให้ครูที่ปรึกษา · ครูที่ปรึกษาสังเกตและกรอก KPI บนเว็บรายเดือน · ตรวจกลางทางต้น ก.พ.</p>` + subNav('s2', [['track', 'ติดตามรายเดือน'], ['mid', 'ตรวจกลางทาง']]);
+  const head = `<div class="row"><h2 class="grow">ขั้นติดตามเรดโซน</h2><button class="ghost sm" onclick="reload()">🔄 โหลดใหม่</button></div><p class="mute small">ครูผู้รับผิดชอบ KPI จัดกิจกรรม ให้คะแนนตามเครื่องมือ และส่งหลักฐานให้ครูที่ปรึกษา · ครูที่ปรึกษากรอก KPI บนเว็บรายเดือน · ตรวจกลางทางต้น ก.พ.</p>` + subNav('s2', [['track', 'ติดตามรายเดือน'], ['mid', 'ตรวจกลางทาง']]);
   if (!coh.length) return head + '<div class="card hint warn">ยังไม่มีกลุ่ม Red Zone ที่ยืนยัน <button class="sm" onclick="S.subs.s1=\'cohort\';setTab(\'s1\')">ไปเลือกกลุ่มในขั้นที่ 1</button></div>';
   if (sub === 'mid') return head + midKpiHTML() + `<details class="card" ${S.links.some(l => l.type === 'mid') ? 'open' : ''}><summary><b>ประเมินซ้ำ 9 ข้อกลางทาง (ไม่บังคับ)</b></summary>${linkForm('mid')}${linksList(['mid'])}${midHTML()}</details>`;
   return head + linkForm('mon') + linksList(['mon']) + kpiGroupHTML() + ISSUES.map(I => {
     const cs = coh.filter(c => c.issue === I.k).sort((a, b) => a.classId.localeCompare(b.classId) || a.no - b.no);
     return `<div class="card issue" style="--ic:${I.color}"><h3>${I.name} · ${cs.length} คน</h3><div class="small mute">ผู้ดูแล: ${esc(ownerOf(I.k))}</div>
      <div class="hint small" style="margin:8px 0">อ่านตาราง: <b>ก่อน</b> = คะแนนประเด็นนี้จากการประเมินก่อน (0–9) · ช่องรายเดือน <b>ผ่าน/จำนวน KPI ที่มีผล</b> ของประเด็นนี้ (${I.name}มี ${I.kpis.length} ตัว: ${I.kpis.map(q => q.code).join(', ')}) ตัดสินจากตัวเลขที่ครูที่ปรึกษากรอกจากเครื่องมือวัด · <span class="chip g">เขียว</span> ผ่านอย่างน้อย ${S.cfg.need == null ? 50 : S.cfg.need}% · <span class="chip r">แดง</span> ยังไม่ถึง · “ว่าง n” = KPI ที่เดือนนั้นยังไม่ได้กรอก · <b>สรุปปลายทาง</b> = ผลรอบสุดท้ายที่ใช้ตัดสิน</div>
-     <div class="tw"><table><tr><th>นักเรียน</th><th class="c">ก่อน</th>${MONTHS.map(m => `<th class="c">${monthLabel(m)}</th>`).join('')}<th class="c">ร่วมกิจกรรม</th><th class="hide-s">สิ่งที่ทำล่าสุด</th></tr>
+     <div class="tw"><table><tr><th>นักเรียน</th><th class="c">ก่อน</th>${MONTHS.map(m => `<th class="c">${monthLabel(m)}</th>`).join('')}<th class="hide-s">สิ่งที่ทำล่าสุด</th></tr>
      ${cs.map(c => { const ls = Object.values(S.logs).filter(l => l.sid === c.sid).sort((a, b) => b.at - a.at); return `<tr><td>${esc(c.name)}<div class="small mute">${esc(className(c.classId))}/${c.no}</div></td><td class="c">${c.pre[c.issue]} ${chipZ(c.zPre)}</td>
-      ${MONTHS.map(m => { const l = S.logs[m + '_' + c.sid]; if (!l) return '<td class="c mute">-</td>'; const p = l.k.filter(x => x === 1).length, ok = l.k.length && 100 * p / l.k.length >= (S.cfg.need == null ? 50 : S.cfg.need), miss = l.k.filter(x => x == null).length; return `<td class="c"><span class="chip ${ok ? 'g' : 'r'}" title="${esc(l.action || '')}">${p}/${l.k.length}</span>${miss ? `<div class="small mute">ว่าง ${miss}</div>` : ''}</td>`; }).join('')}<td class="c small">${partText(c.sid)}</td><td class="hide-s small">${esc(ls[0] ? ls[0].action : '')}</td></tr>`; }).join('')}</table></div></div>`;
-  }).join('') + '<p class="small mute">ตัวเลขในช่องเดือน = จำนวน KPI ที่ผ่าน/ทั้งหมดของประเด็นนั้น ตัดสินจากคะแนนในเครื่องมือเดิมของ DE <span class="chip g">ผ่านตามเกณฑ์</span> <span class="chip r">ยังไม่ผ่าน</span> (เกณฑ์ผ่านรายคน: ผ่านอย่างน้อย ' + (S.cfg.need == null ? 50 : S.cfg.need) + '% ของ KPI ในประเด็น) · “ร่วมกิจกรรม” นับจากแบบสังเกต</p>';
+      ${MONTHS.map(m => { const l = S.logs[m + '_' + c.sid]; if (!l) return '<td class="c mute">-</td>'; const p = l.k.filter(x => x === 1).length, ok = l.k.length && 100 * p / l.k.length >= (S.cfg.need == null ? 50 : S.cfg.need), miss = l.k.filter(x => x == null).length; return `<td class="c"><span class="chip ${ok ? 'g' : 'r'}" title="${esc(l.action || '')}">${p}/${l.k.length}</span>${miss ? `<div class="small mute">ว่าง ${miss}</div>` : ''}</td>`; }).join('')}<td class="hide-s small">${esc(ls[0] ? ls[0].action : '')}</td></tr>`; }).join('')}</table></div></div>`;
+  }).join('') + '<p class="small mute">ตัวเลขในช่องเดือน = จำนวน KPI ที่ผ่าน/ทั้งหมดของประเด็นนั้น ตัดสินจากคะแนนในเครื่องมือเดิมของ DE <span class="chip g">ผ่านตามเกณฑ์</span> <span class="chip r">ยังไม่ผ่าน</span> (เกณฑ์ผ่านรายคน: ผ่านอย่างน้อย ' + (S.cfg.need == null ? 50 : S.cfg.need) + '% ของ KPI ในประเด็น)</p>';
 }
 function kpiGroupHTML() {
   const G = kpiGroup();
@@ -386,7 +387,6 @@ function kpiGroupHTML() {
    ${G.map(g => g.rows.map((r, i) => `<tr>${i ? '' : `<td rowspan="${g.rows.length}" style="border-left:4px solid ${g.I.color}"><b>${esc(g.I.name)}</b><div class="small mute">${g.n} คน · ผ่านเกณฑ์รายคน ${g.ok} คน</div></td>`}<td>KPI ${r.q.code} ${esc(r.q.t)}</td><td class="c">${r.m}/${g.n}</td><td class="c">${r.p}</td><td class="c"><b>${r.m ? pct(r.p, g.n) + '%' : '-'}</b></td></tr>`).join('')).join('')}</table></div>
    <p class="small mute">ร้อยละคิดจากจำนวนนักเรียนในกลุ่มทั้งหมดของประเด็นนั้น (คนที่ยังไม่มีหลักฐานนับเป็นยังไม่ผ่าน) ใช้รายงานตามคำบรรยาย KPI ใน DE ได้โดยตรง</p></div>`;
 }
-function partText(sid) { const os = S.obs.filter(o => (o.marks || {})[sid]); if (!os.length) return '<span class="mute">-</span>'; const inn = os.filter(o => o.marks[sid].a).length, cx = obsCtx(S.obs, sid, 'final'); return `${inn}/${os.length} ครั้ง${cx.volH ? '<br>' + cx.volH + ' ชม.' : ''}`; }
 function midKpiHTML() {
   const coh = Object.values(S.cohort).sort((a, b) => IK.indexOf(a.issue) - IK.indexOf(b.issue) || a.classId.localeCompare(b.classId) || a.no - b.no);
   const rows = coh.map(c => { const kp = kpiOf(c.sid), k = ISS[c.issue].kpis.map((q, i) => kp && kp.k[i] != null ? kp.k[i] : null); return { c, k }; });
@@ -557,6 +557,7 @@ function stuDelete(ids) {
     list.forEach(s => { ops.push({ op: 'del', p: P('students') + '/' + s.id }); if (S.cohort[s.id]) ops.push({ op: 'del', p: P('cohort') + '/' + s.id }); });
     Object.values(S.ratings).filter(r => set.has(r.sid)).forEach(r => ops.push({ op: 'del', p: P('ratings') + '/' + r.id }));
     Object.values(S.logs).filter(r => set.has(r.sid)).forEach(r => ops.push({ op: 'del', p: P('logs') + '/' + r.id }));
+    S.subj.filter(r => set.has(r.sid)).forEach(r => ops.push({ op: 'del', p: P('subj') + '/' + r.id }));
     S.obs.forEach(o => { if (!Object.keys(o.marks || {}).some(k => set.has(k))) return; const d = Object.assign({}, o, { marks: Object.fromEntries(Object.entries(o.marks).filter(([k]) => !set.has(k))) }); delete d.id; ops.push({ op: 'set', p: P('obs') + '/' + o.id, o: d, replace: true }); });
     const L = stuLinkOps((l, ro) => ro.filter(r => !set.has(r.sid)));
     await D.batch(ops.concat(L.ops)); S.sel = null; await loadAll(); render(); toast('ลบข้อมูลนักเรียนแล้ว ' + list.length + ' คน');
@@ -677,8 +678,8 @@ async function saveTeachers(id, v) { await D.set(P('classes') + '/' + id, { teac
 function delClass(id) { ask(`ลบห้อง <b>${esc(className(id))}</b> พร้อมรายชื่อนักเรียนในห้อง? (ผลประเมินที่บันทึกไว้แล้วจะไม่ถูกลบ)`, async () => { const ops = S.students.filter(s => s.classId === id).map(s => ({ op: 'del', p: P('students') + '/' + s.id })); ops.push({ op: 'del', p: P('classes') + '/' + id }); await D.batch(ops); await loadAll(); render(); toast('ลบห้องแล้ว'); }, 'ลบห้อง'); }
 
 /* ---------- ข้อมูล: ส่งออก JSON / นำเข้า / ล้าง ---------- */
-const COLS = ['students', 'classes', 'links', 'ratings', 'cohort', 'logs', 'obs'];
-const COLN = { students: 'ทะเบียนนักเรียน', classes: 'ห้องเรียน', links: 'ลิงก์ที่ออก', ratings: 'ผลการประเมินของครู', cohort: 'กลุ่ม Red Zone ที่ยืนยัน', logs: 'บันทึกติดตามรายเดือน', obs: 'บันทึกสังเกตกิจกรรม' };
+const COLS = ['students', 'classes', 'links', 'ratings', 'cohort', 'logs', 'obs', 'subj'];
+const COLN = { students: 'ทะเบียนนักเรียน', classes: 'ห้องเรียน', links: 'ลิงก์ที่ออก', ratings: 'ผลการประเมินของครู', cohort: 'กลุ่ม Red Zone ที่ยืนยัน', logs: 'บันทึกติดตามรายเดือน', obs: 'บันทึกสังเกตกิจกรรม (แบบเก่า)', subj: 'ใบย่อยครูประจำวิชา' };
 function dataHTML() {
   return `<div class="card"><h3>ส่งออกข้อมูล JSON</h3><p class="small mute">ใช้สำรองข้อมูลหรือย้ายไปปีถัดไป ไฟล์มีชื่อนักเรียน เก็บให้ปลอดภัย</p><div class="row"><button class="pri" onclick="exportAll(false)">⬇ ปีงบประมาณ ${S.fy}</button><button class="ghost" onclick="exportAll(true)">⬇ ทุกปีงบประมาณ</button></div></div>
   <div class="card"><h3>นำเข้าข้อมูลจากไฟล์ JSON</h3><div class="row"><input type="file" id="f-imp" accept=".json,application/json"><button onclick="importAll()">นำเข้า</button></div><p class="small mute">ข้อมูลที่มี id เดียวกันจะถูกอัปเดต ไม่ลบของเดิม</p></div>
@@ -719,14 +720,14 @@ function demoV(k, mi, rnd) {   // ค่าดิบตัวอย่างจ�
   if (k === 'a') { v.k111 = { t0: { l: c3(r(2) + mi) } }; v.k112 = { t0: { l: Math.min(2, r(2) + mi) } }; v.k113 = { t0: { g: Math.min(20, 6 + r(6) + mi * 4), m: 20 } }; v.k114 = { t0: { n: Math.max(0, 3 - mi - r(2)) } }; }
   if (k === 'b') v.k121 = { t0: { g: Math.min(20, 5 + r(6) + mi * 4), m: 20 }, t1: { g: Math.min(10, 4 + r(4) + mi), m: 10 } };
   if (k === 'c') { v.k131 = { t0: { x: r(3) + mi * 2 } }; v.k132 = { t0: { d: 4, k: Math.min(4, 1 + r(2) + mi) } }; }
-  return { k: kpiPasses(k, v, { volH: 0 }), v };
+  return { k: kpiPasses(k, v), v };
 }
 async function seedDemo(level) {
   if (!DEMO) return;
   const old = [];   // ล้างข้อมูลตัวอย่างชุดเก่าก่อน ไม่ให้ผลจากรุ่นก่อนค้างปนกับชุดใหม่
   for (const col of COLS) (await D.list(P(col))).forEach(d => old.push({ op: 'del', p: P(col) + '/' + d.id }));
   if (old.length) await D.batch(old);
-  S.cohort = {}; S.logs = {}; S.ratings = {}; S.links = []; S.obs = []; S.sel = null;
+  S.cohort = {}; S.logs = {}; S.ratings = {}; S.links = []; S.obs = []; S.subj = []; S.sel = null;
   let NAMEI = 0;
   let seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
   const names = ['สมชาย', 'สมหญิง', 'ธนากร', 'พิมพ์ใจ', 'ภูมิพัฒน์', 'ชลธิชา', 'วีรภัทร', 'อรปรียา', 'กิตติพงษ์', 'นิภาพร', 'ปรเมศวร์', 'ศิริพร', 'เอกชัย', 'รัตนาภรณ์', 'ณัฐวุฒิ', 'กมลชนก', 'อนุชา', 'สุพัตรา', 'จักรกฤษณ์', 'มณีรัตน์'];
@@ -750,11 +751,8 @@ async function seedDemo(level) {
       ops2.push({ op: 'set', p: P('logs') + '/final_' + r.st.id, o: { sid: r.st.id, month: 'final', issue: k, ...demoV(k, 3, rnd), action: 'สรุปปลายทาง', note: '', by: 'ครูตัวอย่าง', linkId: 'demo', at: Date.now() }, replace: true });
     }));
     await D.batch(ops2); await loadAll();
-    const ops3 = [], days = ['2026-12-28', '2027-01-08', '2027-01-15', '2027-01-22', '2027-02-05'];
-    cohortGrades().forEach((g, gi) => { const d = gradeLinkDoc(g), lid = 'demomon' + gi; ops3.push({ op: 'set', p: P('links') + '/' + lid, o: d, replace: true });
-      [['act', 'ค่ายวางแผนการเรียน (สมุดแผน)', 3], ['vol', 'จิตอาสาพัฒนาวัดในชุมชน', 3], ['duty', 'เวรเขตพื้นที่หน้าอาคาร', 0], ['act', 'กิจกรรมวิเคราะห์ข่าว/สื่อ', 2], ['vol', 'จิตอาสาเก็บขยะรอบโรงเรียน', 2]].forEach(([kind, title, hours], i) => {
-        const marks = {}; d.roster.forEach(r => { if (kind === 'act' && i === 3 && r.issue !== 'b') return; if (kind !== 'act' && r.issue !== 'c' && rnd() < 0.6) return; const a = rnd() < 0.8 ? 1 : 0; marks[r.sid] = { a, b: a ? BEH.filter(() => rnd() < 0.6).map(x => x[0]) : [] }; });
-        if (Object.keys(marks).length) ops3.push({ op: 'set', p: P('obs') + '/demo' + gi + 'o' + i, o: { date: days[i], title, kind, hours, grade: g, marks, note: '', by: 'ครูตัวอย่าง', linkId: lid, at: Date.now() }, replace: true }); }); });
+    const ops3 = [];
+    cohortGrades().forEach((g, gi) => { const d = gradeLinkDoc(g), lid = 'demomon' + gi; ops3.push({ op: 'set', p: P('links') + '/' + lid, o: d, replace: true }); });
     await D.batch(ops3);
   }
   await loadAll(); S.sel = null; toast('สร้างข้อมูลตัวอย่างแล้ว');

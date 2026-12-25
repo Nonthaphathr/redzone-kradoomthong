@@ -234,3 +234,11 @@ label.cgh .gchk{width:18px;height:18px;flex:none;accent-color:var(--ic,#0f766e)}
 .btnlink{display:inline-block;padding:9px 16px;border-radius:10px;background:var(--pri);color:#fff;text-decoration:none;font-weight:600}
 @media print{#qrprint .paper{padding:0}}
 .kf.tool .row{flex-wrap:wrap!important}
+
+/* ตัวอย่างการกรอก: ลายมือสีน้ำเงิน */
+.hw{font-family:'Playpen Sans Thai','Sriracha',cursive;color:#1d4ed8;font-weight:400}
+.pg .pt td .hw{font-size:13px}
+button.ex{background:#eff6ff;color:#1d4ed8;border:1px solid #93c5fd}
+.demo-mark{float:right;border:2px solid #1d4ed8;color:#1d4ed8;border-radius:6px;padding:2px 10px;font-weight:600}
+.cover{text-align:center;display:flex;flex-direction:column;align-items:center}.cover .big{font-size:44px;font-weight:600;margin-top:40px}.cover .ttl{font-size:21px;font-weight:600;margin:8px 20px}.cover .kp{font-size:26px;font-weight:600;margin:16px 0}.cover .ln{font-size:16px;margin-top:22px}
+.subjbox{border:1px dashed var(--pri);border-radius:10px;padding:8px 10px;margin:8px 0}

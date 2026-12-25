@@ -52,15 +52,16 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // แบบสังเกตการร่วมกิจกรรม (ครูประจำชั้นบันทึกผ่านลิงก์ติดตามรายระดับชั้น)
-    match /fy/{fy}/obs/{id} {
+    // ใบย่อยครูประจำวิชา (เปิดจากลิงก์ติดตาม &view=subject)
+    match /fy/{fy}/subj/{id} {
       allow read: if isAdmin() || (signedIn() && linkOk(fy, resource.data.linkId));
       allow create, update: if isAdmin() || (
         linkOk(fy, request.resource.data.linkId)
-        && request.resource.data.keys().hasOnly(['date', 'title', 'kind', 'hours', 'grade', 'marks', 'note', 'by', 'linkId', 'at'])
-        && request.resource.data.kind in ['vol', 'duty', 'act']
+        && request.resource.data.keys().hasOnly(['sid', 'month', 'kind', 'subject', 's', 'd', 'by', 'linkId', 'at'])
+        && request.resource.data.kind in ['think', 'work']
+        && id.matches(request.resource.data.month + '_' + request.resource.data.sid + '_' + request.resource.data.kind + '_.*')
         && (resource == null || resource.data.linkId == request.resource.data.linkId));
-      allow delete: if isAdmin() || (signedIn() && linkOk(fy, resource.data.linkId));
+      allow delete: if isAdmin();
     }
 
     // ทะเบียนนักเรียน ห้อง กลุ่มที่ยืนยัน: แอดมินเท่านั้น

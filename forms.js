@@ -30,7 +30,7 @@ function webToolBody(sid, K, ti, t, r, direct) {
   const R = rubricOf(t); if (!R) return direct;
   const how = `<details class="rubhow"><summary class="small">วิธีประเมินและข้อมูลที่ใช้นับ</summary><ol class="small">${R.steps.slice(0, 2).map(s => `<li>${esc(s)}</li>`).join('')}</ol></details>`;
   if (!byTotal(t)) return direct + `<details class="rubhow" ${r.s ? 'open' : ''}><summary class="small">ให้คะแนนคุณภาพตาม Rubric (ไม่บังคับ ไม่มีผลต่อผ่าน/ไม่ผ่าน)</summary>${rubButtons(sid, K, ti, t, r, R)}</details>`;
-  const old = !r.s && toolPass(t, r, {}) != null ? `<div class="hint small">มีผลบันทึกไว้แล้ว: <b>${esc(t.type === 'score' ? r.g + '/' + (r.m || t.max) : lvLabels(t)[r.l].t)}</b>${r.tot ? '' : ' (ไม่มีคะแนนรายข้อ)'} กดครบ 5 ข้อเพื่อแทนที่</div>` : '';
+  const old = !r.s && toolPass(t, r) != null ? `<div class="hint small">มีผลบันทึกไว้แล้ว: <b>${esc(t.type === 'score' ? r.g + '/' + (r.m || t.max) : lvLabels(t)[r.l].t)}</b>${r.tot ? '' : ' (ไม่มีคะแนนรายข้อ)'} กดครบ 5 ข้อเพื่อแทนที่</div>` : '';
   const none = t.type === 'level' ? lvLabels(t).map((x, xi) => /ยังไม่ทำ|ไม่ส่ง/.test(x.t) ? `<div class="chips"><button class="${r.l === xi ? 'on' : ''}" onclick="tNone('${sid}','${K}',${ti},${xi})">${esc(x.t)}</button></div>` : '').join('') : '';
   return how + old + none + rubButtons(sid, K, ti, t, r, R);
 }
@@ -54,7 +54,7 @@ function paperHTML(L) {
   if (L.type !== 'mon') {
     const items = ISSUES.flatMap(I => I.items);
     return `<div class="card"><h3>แบบกระดาษ: ${esc(ROUND_NAME[L.type])}</h3><ol class="small"><li>พิมพ์แบบประเมิน แล้วให้คะแนน 0–3 ครบ 9 ข้อ และประเด็นที่ห่วง</li><li>กรอกตัวเลขตามแผ่นกระดาษในตารางด้านล่าง แล้วกดบันทึก ได้ผลเท่ากับประเมินบนเว็บ</li></ol>
-      <button class="pri" onclick="printPre()">🖨️ พิมพ์แบบประเมิน 9 ข้อ</button></div>
+      <div class="row"><button class="pri" onclick="printPre()">🖨️ พิมพ์แบบประเมิน 9 ข้อ</button><button class="ex" onclick="showExample('pre')">ตัวอย่างการกรอกเครื่องมือ</button></div></div>
      <div class="card"><div class="tw"><table class="grid-in"><tr><th>ที่</th><th>นักเรียน</th>${items.map((it, i) => `<th class="c" title="${esc(it.t)}">ข้อ ${i + 1}</th>`).join('')}<th>ห่วง</th><th class="c">สถานะ</th></tr>
      ${ratedStudents().map(s => { const d = tDraft(s.sid); return `<tr><td>${s.no}</td><td class="nm">${who(s)}</td>${items.map(it => `<td><input inputmode="numeric" maxlength="1" value="${d.items[it.id] == null ? '' : d.items[it.id]}" oninput="gItem(this,'${s.sid}','${it.id}')"></td>`).join('')}
        <td><select onchange="gConcern(this,'${s.sid}')"><option value="">—</option>${ISSUES.map(I => `<option value="${I.k}" ${d.concern === I.k ? 'selected' : ''}>${I.name}</option>`).join('')}<option value="none" ${d.concern === 'none' ? 'selected' : ''}>ไม่มี</option></select></td><td class="c small" id="gs-${s.sid}">${gState(s.sid)}</td></tr>`; }).join('')}</table></div>
@@ -67,7 +67,8 @@ function paperHTML(L) {
   const direct = !R && t.type === 'score' ? [['g', 'คะแนนที่ได้'], ['m', 'คะแนนเต็ม']] : [];
   return `<div class="card"><h3>แบบกระดาษ: เครื่องมือ KPI</h3><ol class="small"><li>พิมพ์เครื่องมือ ครูผู้รับผิดชอบ KPI ให้คะแนนบนกระดาษ แล้วส่งให้ครูที่ปรึกษา</li><li>เลือกเครื่องมือเดียวกันด้านล่าง กรอกคะแนนรายข้อ (หรือคะแนนรวม) แล้วกดบันทึก ได้ผลเท่ากับประเมินบนเว็บ</li></ol>
     <label>เครื่องมือ</label><select onchange="if(!gLeave(this))return;T.ptool=this.value;render()">${list.map(y => `<option value="${y.q.code}:${y.ti}" ${T.ptool === y.q.code + ':' + y.ti ? 'selected' : ''}>KPI ${y.q.code} · ${esc(y.t.name)}</option>`).join('')}</select>
-    <div class="row" style="margin-top:10px"><button class="pri" onclick="printTools(false)">🖨️ พิมพ์เครื่องมือนี้</button><button onclick="printTools(true)">🖨️ พิมพ์ทุกเครื่องมือ + แบบสังเกต</button></div></div>
+    <div class="row" style="margin-top:10px"><button class="pri" onclick="printTools(false)">🖨️ พิมพ์เครื่องมือนี้</button><button onclick="printTools(true)">🖨️ พิมพ์ทุกเครื่องมือ</button><button class="ex" onclick="printExample()">ตัวอย่างการกรอกเครื่องมือ</button></div></div>
+   ${subjFillBar(q, t)}
    <div class="card"><div class="small mute">เกณฑ์: ${esc(toolRule(t))}${t.type === 'level' && R ? ' (กรอกคะแนน ระบบแปลงเป็นระดับให้)' : ''}</div><div class="tw"><table class="grid-in"><tr><th>นักเรียน</th>${cnt.concat(direct).map(c => `<th class="c">${c[1]}</th>`).join('')}${R ? [1, 2, 3, 4, 5].map(n => `<th class="c" title="${esc(R.crit[n - 1].t)}">ข้อ ${n}</th>`).join('') + '<th class="c">รวม</th>' : ''}${!R && t.type === 'level' ? '<th>ผล</th>' : ''}<th class="c">ผล</th></tr>
    ${ratedStudents().filter(s => sIssue(s) === I.k).map(s => { const r = ((tDraft(s.sid).v[K] || {})['t' + ti]) || {}, a = `'${s.sid}','${K}',${ti}`, full = rubFull(r);
       return `<tr><td class="nm">${who(s)}</td>${cnt.concat(direct).map(c => `<td><input class="w" inputmode="decimal" value="${r[c[0]] == null ? '' : r[c[0]]}" oninput="gVal(this,${a},'${c[0]}')"></td>`).join('')}
@@ -77,7 +78,7 @@ function paperHTML(L) {
 }
 const saveRow = () => `<div class="row" style="margin-top:12px"><button class="pri" onclick="gSave()">บันทึกที่กรอก</button><span class="small mute">บันทึกเฉพาะแถวที่แก้ไข · พิมพ์เลขแล้วเลื่อนช่องถัดไปให้เอง</span></div>`;
 const gState = sid => T.dirty[sid] ? (tComplete(sid) ? '<span class="chip y">รอบันทึก</span>' : '<span class="chip n">ยังไม่ครบ</span>') : tRec(sid) ? '<span class="chip g">✓</span>' : '-';
-function gPass(sid, t, K, ti) { const r = (tDraft(sid).v[K] || {})['t' + ti] || {}, p = toolPass(t, r, obsCtx(T.obs, sid, T.month)); return `<span class="${pfCls(p)}">${rubPartial(r) ? 'ยังไม่ครบ' : pfTxt(p, '-')}</span>${T.dirty[sid] ? '<div class="small mute">รอบันทึก</div>' : ''}`; }
+function gPass(sid, t, K, ti) { const r = (tDraft(sid).v[K] || {})['t' + ti] || {}, p = toolPass(t, r); return `<span class="${pfCls(p)}">${byTotal(t) && rubPartial(r) ? 'ยังไม่ครบ' : pfTxt(p, '-')}</span>${T.dirty[sid] ? '<div class="small mute">รอบันทึก</div>' : ''}`; }
 function gNext(el) { const all = [...document.querySelectorAll('.grid-in input:not([readonly])')], n = all[all.indexOf(el) + 1]; if (n) { n.focus(); n.select(); } }
 const thDigits = v => String(v).replace(/[๐-๙]/g, c => c.charCodeAt(0) - 3664);
 function gDigit(el, min, max) { const v = thDigits(el.value).trim(); if (v === '') return null; if (!/^\d$/.test(v) || +v < min || +v > max) { el.value = ''; toast(`ช่องนี้ใส่ได้ ${min}–${max}`); return null; } el.value = v; gNext(el); return +v; }
@@ -101,7 +102,7 @@ function gTot(el, sid, K, ti) {
   gPaint(sid, K, ti);
 }
 function gLeave(sel) { if (!Object.keys(T.dirty).length) return true; sel.value = T.ptool; toast('กรุณาบันทึกที่กรอกก่อนเปลี่ยนเครื่องมือ'); return false; }
-const rowPartial = sid => T.link.type === 'mon' && Object.values(tDraft(sid).v).some(k => k && typeof k === 'object' && Object.values(k).some(r => r && rubPartial(r)));
+const rowPartial = sid => T.link.type === 'mon' && ISS[sIssue(T.link.roster.find(x => x.sid === sid))].kpis.some(q => toolsOf(q.code).some((t, ti) => byTotal(t) && rubPartial((tDraft(sid).v[kk(q.code)] || {})['t' + ti] || {})));
 async function gSave() {
   if (!T.name.trim()) { toast('กรุณาพิมพ์ชื่อผู้บันทึกก่อน'); $('#tname') && $('#tname').focus(); return; }
   const ids = Object.keys(T.dirty); if (!ids.length) { toast('ยังไม่มีแถวที่แก้ไข'); return; }
@@ -115,32 +116,62 @@ async function gSave() {
 }
 
 /* ---------- แบบพิมพ์ A4 (ใช้ข้อความชุดเดียวกับหน้าเว็บ) ---------- */
-const phead = (title, sub) => `<div class="ph"><img src="${esc(logoSrc())}" alt=""><div><b>${esc(title)}</b><div>${esc(S.cfg.schoolName)} · ปีงบประมาณ ${S.fy}${sub ? ' · ' + esc(sub) : ''}</div></div></div>`;
-const psign = role => `<div class="psg">ลงชื่อ ...................................................... ${role}<br>(......................................................)</div>`;
+/* ค่าสมมติสำหรับ "ตัวอย่างการกรอกเครื่องมือ" */
+const SAMPLE = [{ no: 1, name: 'เด็กหญิงตัวอย่าง หนึ่ง', cls: 'ม.2/1', cno: 1 }, { no: 2, name: 'เด็กชายตัวอย่าง สอง', cls: 'ม.2/1', cno: 2 }, { no: 3, name: 'เด็กหญิงตัวอย่าง สาม', cls: 'ม.2/1', cno: 3 }];
+const SAMPLE_S = { score: [[4, 3, 4, 3, 3], [3, 2, 3, 3, 3], [2, 3, 2, 2, 3]], count0: [[4, 4, 4, 4, 3], [4, 3, 3, 3, 3], [3, 2, 2, 2, 2]], hours: [[4, 4, 3, 4, 3], [4, 3, 3, 3, 3], [2, 2, 3, 3, 2]], ratio: [[4, 4, 4, 4, 4], [3, 3, 3, 3, 3], [2, 2, 2, 3, 2]] };
+const hw = v => `<span class="hw">${esc(v)}</span>`;
+function sampleRec(t, i) {
+  const s = SAMPLE_S[byTotal(t) ? 'score' : t.type][i], r = { s: s.slice() }, p = +t.pass || defPass(t);
+  if (t.type === 'count0') r.n = [0, 0, 1][i];
+  if (t.type === 'hours') r.x = [p + 2, p, Math.max(0, p - 4)][i];
+  if (t.type === 'ratio') { r.k = [10, 9, 7][i]; r.d = 10; }
+  rubApply(t, r); return r;
+}
+const demoMark = sample => sample ? '<span class="demo-mark">ตัวอย่าง · ข้อมูลสมมติ</span>' : '';
+const phead = (title, sub, sample) => `${demoMark(sample)}<div class="ph"><img src="${esc(logoSrc())}" alt=""><div><b>${esc(title)}</b><div>${esc(S.cfg.schoolName)} · ปีงบประมาณ ${S.fy}${sub ? ' · ' + esc(sub) : ''}</div></div></div>`;
+const psign = (role, sample) => `<div class="psg">ลงชื่อ ${sample ? hw('สมใจ ตัวอย่าง') : '......................................................'} ${role}<br>(${sample ? hw('ครูสมใจ ตัวอย่าง') : '......................................................'})</div>`;
 const blankRows = (list, min) => list.length ? list : Array.from({ length: min }, () => null);
-function preSheet(students, label, round) {
-  const items = ISSUES.flatMap(I => I.items);
-  return `<section class="pg">${phead('แบบประเมินพฤติกรรมนักเรียน 9 ข้อ · ' + round, label)}
+const fill = (v, dots, sample) => sample ? hw(v) : dots;
+const periodLine = sample => `<div class="pl">ภาคเรียนที่ ${fill('2', '........', sample)} ปีการศึกษา ${fill('2569', '............', sample)} เดือน/ครั้งที่ประเมิน ${fill('มกราคม 2570', '......................', sample)}</div>`;
+// ใบปะหน้า: แยกชุดเอกสารของแต่ละเครื่องมือ กันปะปน
+function coverSheet(num, title, code, user, label, sample) {
+  return `<section class="pg cover">${demoMark(sample)}<div class="ln">${esc(S.cfg.schoolName)} · กระบวนการ DE กลุ่ม Red Zone</div><div class="big">${esc(num)}</div><div class="ttl">${esc(title)}</div><div class="kp">KPI ${esc(code)}</div><div class="ln">ผู้ประเมิน: ${esc(user)}</div>
+    <div class="ln">ระดับชั้น ${label ? '<b>' + esc(label) + '</b>' : '..............'} &nbsp; เดือน ${fill('มกราคม 2570', '......................', sample)} &nbsp; จำนวน ${fill('1', '...........', sample)} แผ่น</div>
+    <div class="ln">ผู้ส่ง ${fill('ครูสมใจ ตัวอย่าง', '......................................', sample)} วันที่ส่ง ${fill('29 ม.ค. 2570', '....................', sample)}</div>
+    <div class="ln">ผู้รับ (ครูที่ปรึกษา) ${fill('ครูสมหมาย ตัวอย่าง', '......................................', sample)} วันที่รับ ${fill('1 ก.พ. 2570', '....................', sample)}</div>
+    <div class="ln">เอกสารมีข้อมูลนักเรียน เก็บเป็นความลับ</div></section>`;
+}
+function preSheet(students, label, round, sample) {
+  const items = ISSUES.flatMap(I => I.items), ex = [[1, 0, 1, 2, 3, 2, 3, 2, 3], [2, 3, 2, 1, 0, 1, 2, 2, 3], [3, 2, 3, 3, 2, 3, 1, 1, 0]];
+  return coverSheet('แบบประเมิน 9 ข้อ', 'แบบประเมินพฤติกรรมนักเรียน · ' + round, 'คัดกรอง Red Zone', 'ครูที่ปรึกษา', label, sample) +
+    `<section class="pg">${phead('แบบประเมินพฤติกรรมนักเรียน 9 ข้อ · ' + round, label, sample)}
     <div class="pn">ให้คะแนนตามพฤติกรรมที่เห็นในช่วง 4–6 สัปดาห์ที่ผ่านมา: <b>0</b> แทบไม่เคย · <b>1</b> นาน ๆ ครั้ง · <b>2</b> บ่อยครั้ง · <b>3</b> เป็นประจำ</div>
     <table class="pt pitems">${ISSUES.map(I => I.items.map(it => `<tr><td class="c">${items.indexOf(it) + 1}</td><td>${esc(it.t)}</td><td style="white-space:nowrap">${esc(I.name)}</td></tr>`).join('')).join('')}</table>
     <table class="pt"><tr><th style="width:5%">ที่</th><th>ชื่อ-สกุล</th>${items.map((x, i) => `<th style="width:5%">${i + 1}</th>`).join('')}<th style="width:15%">ประเด็นที่ห่วง</th></tr>
-    ${blankRows(students, 15).map((s, i) => `<tr><td class="c">${s ? s.no : i + 1}</td><td>${s ? esc(s.name) : ''}</td>${items.map(() => '<td></td>').join('')}<td></td></tr>`).join('')}</table>
-    ${psign('ครูที่ปรึกษา (ผู้ประเมิน)')}</section>`;
+    ${blankRows(students, 15).map((s, i) => `<tr><td class="c">${s ? s.no : i + 1}</td><td>${s ? esc(s.name) : ''}</td>${items.map((x, j) => `<td class="c">${sample ? hw(ex[i][j]) : ''}</td>`).join('')}<td>${sample ? hw(ISSUES[i].name) : ''}</td></tr>`).join('')}</table>
+    ${psign('ครูที่ปรึกษา (ผู้ประเมิน)', sample)}</section>`;
 }
-function toolSheet(q, t, students, label) {
+function toolSheet(q, t, students, label, sample) {
   const R = rubricOf(t);
   const count = { count0: ['คงเหลือ (วิชา)'], hours: ['ชม.สะสม'], ratio: ['ทำ / กำหนด'] }[t.type] || [];
   const rows = blankRows(students, 15);
-  let h = `<section class="pg">${phead(t.name, label)}<div class="pl"><b>KPI ${q.code}</b> ${esc(q.t)} · เกณฑ์: ${esc(toolRule(t))}</div>`;
+  const num = R ? String(t.name).match(/เครื่องมือที่\s*\d+/)[0] : 'เครื่องมือ KPI';
+  let h = coverSheet(num, R ? R.title : t.name, q.code, R ? toolUser(R) : (t.owner || 'ครูผู้รับผิดชอบ KPI'), label, sample) +
+    `<section class="pg">${phead(t.name, label, sample)}<div class="pl"><b>KPI ${q.code}</b> ${esc(q.t)} · เกณฑ์: ${esc(toolRule(t))}</div>`;
   if (R) h += `<div class="pn">ผู้ใช้เครื่องมือ: ${esc(toolUser(R))} · ช่วงเวลา: ${esc(R.when)} · ข้อมูลที่ใช้นับ: ${esc(R.src)}</div>
     <table class="pt prub"><tr><th style="width:28%">เกณฑ์</th><th>4 (ดีมาก)</th><th>3 (ดี)</th><th>2 (พอใช้)</th><th>1 (ปรับปรุง)</th></tr>${R.crit.map((c, i) => `<tr><td>${i + 1}. ${esc(c.t)}</td>${c.lv.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>
     <div class="pn">${R.judge.filter(x => !/กรอกในระบบ/.test(x)).map(esc).join('<br>')}</div>`;
-  h += `<table class="pt"><tr><th style="width:5%">ที่</th><th>ชื่อ-สกุล</th><th style="width:13%">ชั้น/เลขที่</th>${count.map(c => `<th style="width:11%">${c}</th>`).join('')}${R ? [1, 2, 3, 4, 5].map(n => `<th style="width:6%">ข้อ ${n}</th>`).join('') + '<th style="width:8%">รวม (20)</th>' : '<th style="width:20%">คะแนน/ผล</th>'}<th style="width:11%">ผ่าน/ไม่ผ่าน</th></tr>
-    ${rows.map((s, i) => `<tr><td class="c">${i + 1}</td><td>${s ? esc(s.name) : ''}</td><td class="c">${s ? esc(s.cls || '') + (s.cno ? ' (' + s.cno + ')' : '') : ''}</td>${count.map(() => '<td></td>').join('')}${R ? '<td></td>'.repeat(6) : '<td></td>'}<td></td></tr>`).join('')}</table>
-    ${psign('ครูผู้รับผิดชอบ KPI (ผู้ประเมิน)')}</section>`;
-  if (R && R.log) h += rows.filter((s, i) => s || i === 0).map(s => `<section class="pg">${phead(R.log.title, label)}<div class="pl">ชื่อ-สกุล ${s ? '<b>' + esc(s.name) + '</b> ' + esc(s.cls || '') : '......................................................'}</div>
-    <table class="pt"><tr>${R.log.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${Array.from({ length: 18 }, (_, i) => `<tr><td class="c">${i + 1}</td>${'<td></td>'.repeat(R.log.cols.length - 1)}</tr>`).join('')}</table>
-    <div class="pl">รวม ..................................................................</div></section>`).join('');
+  h += periodLine(sample) + `<table class="pt"><tr><th style="width:5%">ที่</th><th>ชื่อ-สกุล</th><th style="width:13%">ชั้น/เลขที่</th>${count.map(c => `<th style="width:11%">${c}</th>`).join('')}${R ? [1, 2, 3, 4, 5].map(n => `<th style="width:6%">ข้อ ${n}</th>`).join('') + '<th style="width:8%">รวม (20)</th>' : '<th style="width:20%">คะแนน/ผล</th>'}<th style="width:11%">ผ่าน/ไม่ผ่าน</th></tr>
+    ${rows.map((s, i) => { const r = sample ? sampleRec(t, i) : null;
+      const cnt = !r ? '' : t.type === 'count0' ? r.n : t.type === 'hours' ? r.x : r.k + ' / ' + r.d;
+      return `<tr><td class="c">${i + 1}</td><td>${s ? esc(s.name) : ''}</td><td class="c">${s ? esc(s.cls || '') + (s.cno ? ' (' + s.cno + ')' : '') : ''}</td>${count.map(() => `<td class="c">${r ? hw(cnt) : ''}</td>`).join('')}${R ? [0, 1, 2, 3, 4].map(c => `<td class="c">${r ? hw(r.s[c]) : ''}</td>`).join('') + `<td class="c">${r ? hw(r.s.reduce((a, b) => a + b, 0)) : ''}</td>` : '<td></td>'}<td class="c">${r ? hw(toolPass(t, r) ? 'ผ่าน' : 'ไม่ผ่าน') : ''}</td></tr>`; }).join('')}</table>
+    ${psign('ครูผู้รับผิดชอบ KPI (ผู้ประเมิน)', sample)}</section>`;
+  if (R && R.log) h += rows.filter((s, i) => sample ? i === 0 : s || i === 0).map(s => `<section class="pg">${phead(R.log.title, label, sample)}<div class="pl">ชื่อ-สกุล ${s ? '<b>' + esc(s.name) + '</b> ' + esc(s.cls || '') : '......................................................'}</div>
+    <table class="pt"><tr>${R.log.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${Array.from({ length: 18 }, (_, i) => {
+      const n = !sample ? 0 : t.type === 'hours' ? 4 : 10, on = i < n, hrs = [3, 3, 3, 3];
+      const vals = !on ? [] : t.type === 'hours' ? [(6 + i * 7) + ' ม.ค. 70', ['เก็บขยะหน้าเสาธง', 'ทำความสะอาดห้องสมุด', 'กิจกรรม 5ส อาคารเรียน', 'ดูแลสวนหน้าโรงเรียน'][i], hrs[i], 'ครูสมใจ'] : [(4 + i * 2) + ' ม.ค. 70', 'เขตหน้าอาคาร 1', i === 7 ? 'ไม่ทำ' : 'ทำ', 'ครูสมใจ'];
+      return `<tr><td class="c">${i + 1}</td>${R.log.cols.slice(1).map((c, j) => `<td class="c">${on ? hw(vals[j]) : ''}</td>`).join('')}</tr>`; }).join('')}</table>
+    <div class="pl">รวม ${sample ? hw(t.type === 'hours' ? '12 ชั่วโมง' : '9 ครั้ง จากที่กำหนด 10 ครั้ง (90%)') : '..................................................................'}</div></section>`).join('');
   return h;
 }
 function showPrint(title, pages) {
@@ -154,15 +185,21 @@ function printPre() { const L = T.link; showPrint('แบบประเมิ�
 function printTools(all) {
   const L = T.link, pick = monTools(L).filter(x => all || x.q.code + ':' + x.ti === T.ptool);
   const pages = pick.map(x => toolSheet(x.q, x.t, ratedStudents().filter(s => sIssue(s) === x.I.k), linkLabel(L))).join('');
-  showPrint(all ? 'เครื่องมือ KPI ทั้งหมดของกลุ่มนี้' : 'เครื่องมือ KPI', (all ? obsSheet(L) : '') + pages);
+  showPrint(all ? 'เครื่องมือ KPI ทั้งหมดของกลุ่มนี้' : 'เครื่องมือ KPI', pages);
 }
+async function showExample(kind, i) {
+  try { await document.fonts.load("16px 'Playpen Sans Thai'", 'ตัวอย่าง123'); } catch (e) { }
+  const pages = kind === 'pre' ? preSheet(SAMPLE, 'ม.2 (ข้อมูลสมมติ)', 'ก่อนกิจกรรม', true) : kind === 'subj' ? subjSheet(i, SAMPLE, 'ม.2 (ข้อมูลสมมติ)', true) : (x => toolSheet(x.q, x.t, SAMPLE, 'ม.2 (ข้อมูลสมมติ)', true))(allTools()[i]);
+  showPrint('ตัวอย่างการกรอกเครื่องมือ (ชื่อและคะแนนสมมติ)', pages);
+}
+function printExample() { showExample('tool', allTools().findIndex(x => x.q.code + ':' + allTools().filter(y => y.q.code === x.q.code).indexOf(x) === T.ptool)); }
 
 /* ---------- หน้าเครื่องมือของแอดมิน ---------- */
 const allTools = () => ISSUES.flatMap(I => I.kpis.flatMap(q => toolsOf(q.code).map(t => ({ I, q, t }))));
 function instrumentsHTML() {
   return `<div class="card"><h2 style="margin-top:0">เครื่องมือประเมิน</h2><p class="small">แอดมินสถานศึกษาจัดทำให้ครูใช้ได้ทันที ประเมินบนเว็บหรือพิมพ์ไปใช้บนกระดาษได้ ข้อคำถาม Rubric และเกณฑ์เป็นชุดเดียวกัน ครูเลือกโหมดได้ในลิงก์ของตัวเอง</p>
     <a class="btnlink" href="${TOOL_FILE}" download="เครื่องมือวัด KPI Red Zone.docx">⬇ ดาวน์โหลดไฟล์เครื่องมือ KPI (Word)</a></div>
-   <div class="card"><div class="row"><div class="grow"><b>แบบประเมินพฤติกรรมนักเรียน 9 ข้อ</b><div class="small mute">ครูที่ปรึกษา · ประเมินก่อน (ธ.ค.) และหลัง (มี.ค.)</div></div><button class="sm" onclick="showPrint('แบบประเมิน 9 ข้อ',preSheet([],'','ก่อน / หลังกิจกรรม'))">ดู/พิมพ์แบบเปล่า</button></div></div>
+   <div class="card"><div class="row"><div class="grow"><b>แบบประเมินพฤติกรรมนักเรียน 9 ข้อ</b><div class="small mute">ครูที่ปรึกษา · ประเมินก่อน (ธ.ค.) และหลัง (มี.ค.)</div></div><button class="sm" onclick="showPrint('แบบประเมิน 9 ข้อ',preSheet([],'','ก่อน / หลังกิจกรรม'))">ดู/พิมพ์แบบเปล่า</button><button class="sm ex" onclick="showExample('pre')">ตัวอย่างการกรอกเครื่องมือ</button></div></div>
    ${ISSUES.map(I => `<div class="card issue" style="--ic:${I.color}"><h3>${esc(I.name)}</h3>${allTools().map((x, i) => x.I !== I ? '' : `<div class="linkrow"><div class="grow"><b>KPI ${x.q.code}</b> ${esc(x.t.name)}<div class="small mute">${esc(toolRule(x.t))}${rubricOf(x.t) ? ' · ' + esc(toolUser(rubricOf(x.t))) : ''}</div></div><button class="sm" onclick="printBlank(${i})">ดู/พิมพ์แบบเปล่า</button></div>`).join('')}</div>`).join('')}`;
 }
 function printBlank(i) { const x = allTools()[i]; showPrint('KPI ' + x.q.code, toolSheet(x.q, x.t, [], '')); }
