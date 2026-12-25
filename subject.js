@@ -18,7 +18,8 @@ function subjHTML(L) {
     <div class="row"><div class="grow"><label>ชื่อครู</label><input id="tname" value="${esc(SJ.name)}" oninput="SJ.name=this.value;LS.set('rz_tname',this.value)"></div>
     <div><label>วิชา/กลุ่มสาระ</label><select onchange="SJ.subject=this.value;LS.set('rz_subject',this.value);render()"><option value="">— เลือกวิชา —</option>${SUBJECTS.map(x => `<option ${SJ.subject === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
     <div><label>เดือน</label><select onchange="T.month=this.value;render()">${MONTHS.map(m => `<option value="${m}" ${T.month === m ? 'selected' : ''}>${monthLabel(m)}</option>`).join('')}</select></div></div>${T.subjErr ? `<div class="hint bad">${esc(T.subjErr)}</div>` : ''}</div>${modeBar()}`;
-  if (!SJ.subject) return head + '<div class="card hint warn">เลือกวิชาก่อน</div>';
+  const back = '<div class="row"><button onclick="T.view=\'kpi\';render();scrollTo(0,0)">← กลับไปหน้าครูที่ปรึกษา</button></div>';
+  if (!SJ.subject) return back + head + '<div class="card hint warn">เลือกวิชาก่อน</div>';
   const paper = T.mode === 'paper';
   const state = (kind, s) => T.subj.some(x => x.id === sjId(kind, s.sid)) ? '<span class="chip g">✓ ส่งแล้ว</span>' : '<span class="chip n">ยังไม่ส่ง</span>';
   const inp = (kind, s, k, v, max) => `<input class="${kind === 'think' ? '' : 'w'}" inputmode="numeric" ${max ? 'maxlength="1"' : ''} value="${v == null ? '' : v}" oninput="sjNum('${kind}','${s.sid}','${k}',this)">`;
@@ -29,7 +30,7 @@ function subjHTML(L) {
         <div class="small rubsum">${rubFull(d) ? 'รวม ' + d.s.reduce((x, y) => x + y, 0) + '/20' : 'กดให้ครบ 5 ข้อ'}</div></div>`; }).join('')
       : `<div class="tw"><table class="grid-in"><tr><th>นักเรียน</th>${cols.map(c => `<th class="c">${c[1]}</th>`).join('')}<th></th></tr>${list.map(s => { const d = sjDraft(kind, s.sid); return `<tr><td class="nm">${who(s)}</td>${cols.map(c => `<td class="c">${inp(kind, s, c[0], kind === 'think' ? d.s[c[0]] : d.d[c[0]], kind === 'think')}</td>`).join('')}<td>${state(kind, s)}</td></tr>`; }).join('')}</table></div>`}
     <div class="row" style="margin-top:10px"><button class="pri" onclick="sjSave('${kind}')">ส่งให้ครูที่ปรึกษา</button></div></div>`;
-  return head + block('think', b, 'ทักษะการคิด (KPI 1.2.1) · ให้คะแนนตาม Rubric', [0, 1, 2, 3, 4].map(i => [i, 'ข้อ ' + (i + 1)])) +
+  return back + head + block('think', b, 'ทักษะการคิด (KPI 1.2.1) · ให้คะแนนตาม Rubric', [0, 1, 2, 3, 4].map(i => [i, 'ข้อ ' + (i + 1)])) +
     block('work', a, 'งานและผลการเรียน (KPI 1.1.3, 1.1.4) · กรอกตัวเลขจากบันทึกของวิชา', WORK_F) + (a.length || b.length ? '' : '<div class="card mute">ระดับชั้นนี้ไม่มีนักเรียนกลุ่มที่ต้องใช้ใบย่อย</div>');
 }
 function sjRub(sid, ci, v) { sjDraft('think', sid).s[ci] = v; sjDraft('think', sid).dirty = 1; render(); }
@@ -51,6 +52,19 @@ async function sjSave(kind) {
     T.subj = T.subj.filter(x => x.id !== id).concat(Object.assign({ id }, doc)); delete d.dirty; ok++;
   }
   render(); toast(skip ? `ยังไม่ส่ง ${skip} คน ที่กรอกไม่ครบหรือตัวเลขเกิน (ส่งแล้ว ${ok} คน)` : `ส่งแล้ว ${ok} คน ✓`);
+}
+
+/* ---------- ทางเข้าใบย่อยจากหน้าครูที่ปรึกษา ---------- */
+const subjURL = () => location.origin + location.pathname + '?t=' + (T.link.id || TOKEN) + '&fy=' + S.fy + (DEMO ? '&demo=1' : '') + '&view=subject';
+function subjEntry() {
+  const kinds = [['think', 'แบบย่อย ก · ครูกลุ่มสาระ (ทักษะการคิด)'], ['work', 'แบบย่อย ข · ครูประจำวิชา (งาน และ 0 ร มส.)']].filter(([k]) => sjStudents(k).length);
+  if (!kinds.length) return '';
+  return `<div class="card subjcard"><h3>ใบย่อยสำหรับครูประจำวิชา</h3>${kinds.map(([k, l]) => `<div class="linkrow"><div class="grow"><b>${l}</b><div class="small mute">นักเรียน ${sjStudents(k).length} คน</div></div><button class="sm" onclick="showPrint('ใบย่อย',subjSheet('${k}',sjStudents('${k}'),linkLabel(T.link)))">🖨️ พิมพ์ใบย่อย</button><button class="sm ex" onclick="showExample('subj','${k}')">ตัวอย่างการกรอก</button></div>`).join('')}
+    <div class="row" style="margin-top:8px"><button onclick="T.view='subject';render();scrollTo(0,0)">เปิดหน้ากรอกใบย่อย</button><button onclick="copySubjURL()">คัดลอกลิงก์ส่งครูประจำวิชา</button></div></div>`;
+}
+async function copySubjURL() {
+  if (T.preview) { toast('โหมดพรีวิว: คัดลอกลิงก์ได้จากปุ่ม "ลิงก์ครูประจำวิชา" ของแอดมิน', 'info'); return; }
+  try { await navigator.clipboard.writeText(subjURL()); toast('คัดลอกลิงก์แล้ว ส่งให้ครูประจำวิชาได้เลย'); } catch (e) { prompt('คัดลอกลิงก์นี้', subjURL()); }
 }
 
 /* ---------- รวมผลให้ครูที่ปรึกษา ---------- */

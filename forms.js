@@ -192,7 +192,7 @@ async function showExample(kind, i) {
   const pages = kind === 'pre' ? preSheet(SAMPLE, 'ม.2 (ข้อมูลสมมติ)', 'ก่อนกิจกรรม', true) : kind === 'subj' ? subjSheet(i, SAMPLE, 'ม.2 (ข้อมูลสมมติ)', true) : (x => toolSheet(x.q, x.t, SAMPLE, 'ม.2 (ข้อมูลสมมติ)', true))(allTools()[i]);
   showPrint('ตัวอย่างการกรอกเครื่องมือ (ชื่อและคะแนนสมมติ)', pages);
 }
-function printExample() { showExample('tool', allTools().findIndex(x => x.q.code + ':' + allTools().filter(y => y.q.code === x.q.code).indexOf(x) === T.ptool)); }
+function printExample() { const [code, ti] = T.ptool.split(':'); showExample('tool', allTools().findIndex(x => x.q.code === code) + +ti); }   // เครื่องมือที่เลือกอยู่
 
 /* ---------- หน้าเครื่องมือของแอดมิน ---------- */
 const allTools = () => ISSUES.flatMap(I => I.kpis.flatMap(q => toolsOf(q.code).map(t => ({ I, q, t }))));

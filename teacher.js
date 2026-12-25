@@ -63,7 +63,7 @@ function teacherHTML() {
   let list = roster.filter(s => s.no >= f && s.no <= t && (!T.hide || !tRec(s.sid)));
   const title = `${ROUND_NAME[L.type]}${L.className ? ' · ' + L.className : ''}${L.grade ? ' · ระดับชั้น ' + L.grade : ''}${L.issue ? ' · ' + ISS[L.issue].name : ''}`;
     if (mon && T.view === 'subject') return head + previewBar() + `<main>${subjHTML(L)}</main>`;
-  return head + (T.preview ? previewBar() : '') + `<main>${modeBar()}
+  return head + (T.preview ? previewBar() : '') + `<main>${modeBar()}${mon ? subjEntry() : ''}
   <div class="card"><h3>${esc(title)}</h3>
    <div class="small mute">${esc(L.label || '')}${L.from || L.to ? ' · เลขที่ ' + (L.from || 1) + '–' + (L.to || 'สุดท้าย') : ''} · นักเรียน ${roster.length} คน</div>
    <div class="row" style="margin-top:8px"><div class="grow"><label>ชื่อผู้ประเมิน (ครู)</label><input id="tname" list="tnames" value="${esc(T.name)}" placeholder="พิมพ์หรือเลือกชื่อครู" oninput="T.name=this.value;LS.set('rz_tname',this.value)"><datalist id="tnames">${String(L.teacher || '').split(',').map(x => x.trim()).filter(Boolean).map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
