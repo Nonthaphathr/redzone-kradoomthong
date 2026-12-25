@@ -639,7 +639,7 @@ function toolsHTML() {
       <div><label>วิธีกรอก</label><select onchange="S.kt['${code}'][${i}].type=this.value;render()">${Object.entries(TOOL_TYPE).map(([k, l]) => `<option value="${k}" ${t.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
       <div class="row" style="margin-top:6px">${t.type === 'level' ? `<span class="small">ผลที่เลือกได้ (ชื่อ=ผ่าน หรือ ชื่อ=ไม่ผ่าน คั่นด้วย ,)</span><input style="min-width:320px;flex:1" value="${esc(t.labels || '')}" oninput="S.kt['${code}'][${i}].labels=this.value">` : ''}
       ${t.type === 'score' ? `<span class="small">คะแนนเต็ม</span>${f('max', 'ไม่ระบุ')}<span class="small">% ที่ถือว่าผ่าน</span>${f('pass', '70', 70)}` : ''}${t.type === 'hours' ? `<span class="small">ผ่านเมื่อครบ (ชม.)</span>${f('pass', '10', 70)}` : ''}${t.type === 'ratio' ? `<span class="small">% ที่ถือว่าผ่าน</span>${f('pass', '80', 70)}` : ''}
-      <span class="small">ผู้ใช้เครื่องมือ</span><input list="tch-dl" style="max-width:240px" value="${esc(t.owner || '')}" placeholder="ครูผู้รับผิดชอบ" oninput="S.kt['${code}'][${i}].owner=this.value">
+      <span class="small">ผู้รับผิดชอบ KPI</span><input list="tch-dl" style="max-width:240px" value="${esc(t.owner || '')}" placeholder="ครูผู้รับผิดชอบ" oninput="S.kt['${code}'][${i}].owner=this.value">
       <span class="small">ช่วงเวลา</span>${f('when', 'เช่น ทุกเดือน', 150)}
       <label class="row small"><input type="checkbox" style="width:auto" ${t.main !== false ? 'checked' : ''} onchange="S.kt['${code}'][${i}].main=this.checked"> ตัวหลัก</label>
       <label class="row small"><input type="checkbox" style="width:auto" ${t.once ? 'checked' : ''} onchange="S.kt['${code}'][${i}].once=this.checked;render()"> จัดครั้งเดียว</label>${t.once ? `<select style="width:auto" onchange="S.kt['${code}'][${i}].month=this.value"><option value="">— เดือนที่จัด —</option>${MONTHS.filter(m => m !== 'final').map(m => `<option value="${m}" ${t.month === m ? 'selected' : ''}>${monthLabel(m)}</option>`).join('')}</select>` : ''}
@@ -655,7 +655,7 @@ async function saveTools() {
   if (Object.values(out).some(ts => !ts.length)) { toast('ทุก KPI ต้องมีเครื่องมืออย่างน้อย 1 รายการ'); return; }
   await D.put('settings/main', Object.assign({}, await D.get('settings/main') || {}, { kpiTools: out })); S.cfg.kpiTools = out; S.kt = null; render(); toast('บันทึกเครื่องมือ KPI แล้ว');
 }
-function resetTools() { ask('คืนค่าเครื่องมือ KPI ตามไฟล์ DE? (ชื่อผู้รับผิดชอบที่กรอกไว้จะหายไป)', async () => { const d = await D.get('settings/main') || {}; delete d.kpiTools; await D.put('settings/main', d); S.cfg.kpiTools = null; S.kt = null; render(); toast('คืนค่าแล้ว'); }); }
+function resetTools() { ask('คืนค่าเครื่องมือ KPI ตามไฟล์ DE? (ผู้รับผิดชอบจะกลับเป็นค่าเริ่มต้นตามเอกสารเครื่องมือ 2570)', async () => { const d = await D.get('settings/main') || {}; delete d.kpiTools; await D.put('settings/main', d); S.cfg.kpiTools = null; S.kt = null; render(); toast('คืนค่าแล้ว'); }); }
 function teachersHTML() {
   return `<div class="card"><h3>รายชื่อครู (${TCH().length} คน)</h3><p class="small mute">ใช้เลือกครูที่ปรึกษาและออกลิงก์ตามครู · ระบบเก็บเฉพาะชื่อ ชื่อเรียก และตำแหน่ง</p>
    <div class="tw"><table><tr><th style="width:40px">#</th><th>ชื่อ-สกุล</th><th>ชื่อเรียก (ไม่บังคับ ใช้จับคู่ในไฟล์ template)</th><th>ตำแหน่ง</th><th>ห้องที่ประจำชั้น</th><th></th></tr>
