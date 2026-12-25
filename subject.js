@@ -15,7 +15,7 @@ const sjComplete = (kind, d) => kind === 'think' ? rubFull(d) : WORK_F.every(([k
 function subjHTML(L) {
   const R = KPI_TOOLS[4], a = sjStudents('work'), b = sjStudents('think');
   const head = `<div class="card"><h3>ใบย่อยสำหรับครูประจำวิชา · ${L.grade ? 'ระดับชั้น ' + esc(L.grade) : ''}</h3><p class="small">กรอกเฉพาะนักเรียนที่ท่านสอน เดือนละครั้ง ระบบรวมทุกวิชาให้ครูที่ปรึกษายืนยันผล</p>
-    <div class="row"><div class="grow"><label>ชื่อครู</label><input id="tname" value="${esc(SJ.name)}" oninput="SJ.name=this.value;LS.set('rz_tname',this.value)"></div>
+    <div class="row"><div class="grow"><label>ชื่อครู</label>${namePick(SJ.name, "SJ.name=v;LS.set('rz_tname',v)", 'tname')}</div>
     <div><label>วิชา/กลุ่มสาระ</label><select onchange="SJ.subject=this.value;LS.set('rz_subject',this.value);render()"><option value="">— เลือกวิชา —</option>${SUBJECTS.map(x => `<option ${SJ.subject === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
     <div><label>เดือน</label><select onchange="T.month=this.value;render()">${MONTHS.map(m => `<option value="${m}" ${T.month === m ? 'selected' : ''}>${monthLabel(m)}</option>`).join('')}</select></div></div>${T.subjErr ? `<div class="hint bad">${esc(T.subjErr)}</div>` : ''}</div>${modeBar()}`;
   const back = '<div class="row"><button onclick="T.view=\'kpi\';render();scrollTo(0,0)">← กลับไปหน้าครูที่ปรึกษา</button></div>';
@@ -41,7 +41,7 @@ function sjNum(kind, sid, k, el) {
   d.dirty = 1;
 }
 async function sjSave(kind) {
-  if (!SJ.name.trim()) { toast('กรุณาพิมพ์ชื่อครูก่อน'); $('#tname') && $('#tname').focus(); return; }
+  if (!SJ.name.trim()) { toast('กรุณาพิมพ์ชื่อครูก่อน'); npFocus('tname'); return; }
   const list = sjStudents(kind).filter(s => sjDraft(kind, s.sid).dirty); if (!list.length) { toast('ยังไม่มีข้อมูลที่แก้ไข'); return; }
   let ok = 0, skip = 0;
   for (const s of list) {

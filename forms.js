@@ -104,7 +104,7 @@ function gTot(el, sid, K, ti) {
 function gLeave(sel) { if (!Object.keys(T.dirty).length) return true; sel.value = T.ptool; toast('กรุณาบันทึกที่กรอกก่อนเปลี่ยนเครื่องมือ'); return false; }
 const rowPartial = sid => T.link.type === 'mon' && ISS[sIssue(T.link.roster.find(x => x.sid === sid))].kpis.some(q => toolsOf(q.code).some((t, ti) => byTotal(t) && rubPartial((tDraft(sid).v[kk(q.code)] || {})['t' + ti] || {})));
 async function gSave() {
-  if (!T.name.trim()) { toast('กรุณาพิมพ์ชื่อผู้บันทึกก่อน'); $('#tname') && $('#tname').focus(); return; }
+  if (!T.name.trim()) { toast('กรุณาพิมพ์ชื่อผู้บันทึกก่อน'); npFocus('tname'); return; }
   const ids = Object.keys(T.dirty); if (!ids.length) { toast('ยังไม่มีแถวที่แก้ไข'); return; }
   let ok = 0, skip = 0;
   for (const sid of ids) {

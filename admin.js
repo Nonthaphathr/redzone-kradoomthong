@@ -105,7 +105,7 @@ function linkForm(type) {
     <div><label>ห้อง</label><select id="lk-cls" onchange="render()">${S.classes.map(c => `<option value="${esc(c.id)}" ${S.lkCls === c.id ? 'selected' : ''}>${esc(c.name)}${hrText(c) ? ' · ' + esc(hrText(c)) : ''}</option>`).join('')}</select></div>
     <div><label>วิธีแบ่ง</label><select id="lk-mode"><option value="hr">แบ่งตามครูที่ปรึกษาของห้อง</option><option value="all">ลิงก์เดียวทั้งห้อง</option><option value="range">กำหนดช่วงเลขที่เอง</option></select></div>
     <div><label>เลขที่เริ่ม–ถึง (เฉพาะกำหนดเอง)</label><div class="row" style="flex-wrap:nowrap"><input id="lk-from" type="number" min="1" placeholder="จาก"><input id="lk-to" type="number" min="1" placeholder="ถึง"></div></div>
-    <div><label>ครูผู้ประเมิน (เฉพาะกำหนดเอง)</label><select id="lk-t"><option value="">— ไม่ระบุ —</option>${TCH().map(t => `<option value="${esc(t.name)}">${esc(t.name)}</option>`).join('')}</select></div></div>
+    <div><label>ครูผู้ประเมิน (เฉพาะกำหนดเอง)</label>${namePick('', '', 'lk-t')}</div></div>
     <div class="row" style="margin-top:10px"><button class="pri" onclick="createLink('${type}')">+ สร้างลิงก์</button></div></details>`;
 }
 function rosterFor(type, classId) { return S.students.filter(s => s.classId === classId && (type !== 'mid' || S.cohort[s.id])).sort((a, b) => a.no - b.no).map(s => ({ sid: s.id, no: s.no, name: s.name, classId: s.classId })); }
@@ -474,14 +474,14 @@ function paramsHTML() {
    <div><label>แดง ถึงคะแนน (0-9)</label><input id="p-red" type="number" value="${c.cut.red}"></div><div><label>เหลือง ถึงคะแนน</label><input id="p-yel" type="number" value="${c.cut.yellow}"></div>
    <div><label>เพดานกลุ่มแดงต่อประเด็น</label><input id="p-cap" type="number" value="${c.cap}"></div>
    <div><label>ต้องผ่าน KPI ของประเด็นอย่างน้อย (%)</label><input id="p-need" type="number" min="1" max="100" value="${c.need == null ? 50 : c.need}"></div></div></div>
-  <div class="card"><h3>ผู้รับผิดชอบประเด็น</h3><div class="grid g3">${ISSUES.map(I => `<div><label>${I.name}</label><input id="p-own-${I.k}" value="${esc(ownerOf(I.k))}"></div>`).join('')}</div><div style="margin-top:12px"><button class="pri" onclick="saveParams()">บันทึกการตั้งค่า</button></div></div>`;
+  <div class="card"><h3>ผู้รับผิดชอบประเด็น</h3><div class="grid g3">${ISSUES.map(I => `<div><label>${I.name}</label><div class="own" data-k="${I.k}">${[...ownerOf(I.k).split('·').map(x => x.trim()).filter(Boolean), ''].map(n => namePick(n)).join('')}</div></div>`).join('')}</div><div style="margin-top:12px"><button class="pri" onclick="saveParams()">บันทึกการตั้งค่า</button></div></div>`;
 }
 async function addFY() { const y = +$('#newfy').value; if (!(y > 2500 && y < 2700)) { toast('กรอกปี พ.ศ. ให้ถูกต้อง'); return; } if (!S.cfg.years.includes(y)) S.cfg.years = [...S.cfg.years, y].sort(); await D.set('settings/main', { years: S.cfg.years }); await setFY(y); toast('เพิ่มปีงบประมาณ ' + y + ' แล้ว'); }
 async function saveParams() {
   const v = id => +$('#' + id).value, red = v('p-red'), yel = v('p-yel');
   if (!(red >= 0 && yel > red && yel <= 8)) { toast('เกณฑ์สีไม่ถูกต้อง'); return; }
   Object.assign(S.cfg, { cut: { red, yellow: yel }, cap: v('p-cap') || 10, need: Math.min(100, Math.max(1, v('p-need') || 50)) });
-  IK.forEach(k => S.cfg.owners[k] = $('#p-own-' + k).value.trim());
+  IK.forEach(k => S.cfg.owners[k] = [...new Set([...document.querySelectorAll(`.own[data-k="${k}"] .npin`)].map(i => i.value.trim()).filter(Boolean))].join(' · '));
   await D.set('settings/main', { cut: S.cfg.cut, cap: S.cfg.cap, need: S.cfg.need, owners: S.cfg.owners, fy: S.fy }); S.sel = null; render(); toast('บันทึกการตั้งค่าแล้ว');
 }
 
@@ -633,20 +633,19 @@ async function toggleHR(id, name) { const c = S.classes.find(x => x.id === id); 
 /* ---------- ตั้งค่าเครื่องมือ KPI (ตามคอลัมน์ “การวัดประเมินผล/เครื่องมือ” ในไฟล์ DE) ---------- */
 function ktInit() { if (!S.kt) S.kt = Object.fromEntries(ISSUES.flatMap(I => I.kpis).map(q => [q.code, JSON.parse(JSON.stringify(toolsOf(q.code)))])); return S.kt; }
 function toolsHTML() {
-  const kt = ktInit(), tl = TCH();
+  const kt = ktInit();
   const row = (code, t, i) => { const f = (k, ph, w) => `<input style="max-width:${w || 90}px" value="${esc(t[k] == null ? '' : t[k])}" placeholder="${ph}" oninput="S.kt['${code}'][${i}].${k}=this.value">`;
     return `<div class="trow"><div class="grid g21c" style="gap:8px"><div><label>ชื่อเครื่องมือ (ตามไฟล์ DE)</label><input value="${esc(t.name)}" oninput="S.kt['${code}'][${i}].name=this.value"></div>
       <div><label>วิธีกรอก</label><select onchange="S.kt['${code}'][${i}].type=this.value;render()">${Object.entries(TOOL_TYPE).map(([k, l]) => `<option value="${k}" ${t.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
       <div class="row" style="margin-top:6px">${t.type === 'level' ? `<span class="small">ผลที่เลือกได้ (ชื่อ=ผ่าน หรือ ชื่อ=ไม่ผ่าน คั่นด้วย ,)</span><input style="min-width:320px;flex:1" value="${esc(t.labels || '')}" oninput="S.kt['${code}'][${i}].labels=this.value">` : ''}
       ${t.type === 'score' ? `<span class="small">คะแนนเต็ม</span>${f('max', 'ไม่ระบุ')}<span class="small">% ที่ถือว่าผ่าน</span>${f('pass', '70', 70)}` : ''}${t.type === 'hours' ? `<span class="small">ผ่านเมื่อครบ (ชม.)</span>${f('pass', '10', 70)}` : ''}${t.type === 'ratio' ? `<span class="small">% ที่ถือว่าผ่าน</span>${f('pass', '80', 70)}` : ''}
-      <span class="small">ผู้รับผิดชอบ KPI</span><input list="tch-dl" style="max-width:240px" value="${esc(t.owner || '')}" placeholder="ครูผู้รับผิดชอบ" oninput="S.kt['${code}'][${i}].owner=this.value">
+      <span class="small">ผู้รับผิดชอบ KPI</span>${namePick(t.owner || '', `S.kt['${code}'][${i}].owner=v`)}
       <span class="small">ช่วงเวลา</span>${f('when', 'เช่น ทุกเดือน', 150)}
       <label class="row small"><input type="checkbox" style="width:auto" ${t.main !== false ? 'checked' : ''} onchange="S.kt['${code}'][${i}].main=this.checked"> ตัวหลัก</label>
       <label class="row small"><input type="checkbox" style="width:auto" ${t.once ? 'checked' : ''} onchange="S.kt['${code}'][${i}].once=this.checked;render()"> จัดครั้งเดียว</label>${t.once ? `<select style="width:auto" onchange="S.kt['${code}'][${i}].month=this.value"><option value="">— เดือนที่จัด —</option>${MONTHS.filter(m => m !== 'final').map(m => `<option value="${m}" ${t.month === m ? 'selected' : ''}>${monthLabel(m)}</option>`).join('')}</select>` : ''}
       <button class="sm dng" onclick="S.kt['${code}'].splice(${i},1);render()">ลบ</button></div><div class="small mute">เกณฑ์: ${esc(toolRule(t))}</div></div>`; };
   return `<div class="card"><h3>เครื่องมือวัด KPI</h3><p class="small">ใช้เครื่องมือเดิมตามคอลัมน์ “การวัดประเมินผล/เครื่องมือ” ในไฟล์ DE (สไลด์ 41–43) ครูที่ปรึกษากรอกคะแนน/ตัวเลขจากเครื่องมือเหล่านี้ในลิงก์ติดตาม ระบบตัดสินผ่าน/ไม่ผ่านรายคนตามเกณฑ์ของเครื่องมือ · ผลที่กรอกแล้วยกไปเดือนถัดไปอัตโนมัติ (ติ๊ก “จัดครั้งเดียว” และเลือกเดือน เพื่อให้ฟอร์มเตือนครูในเดือนนั้น และแบบกระดาษพิมพ์เครื่องมือนี้เฉพาะเดือนนั้น) · ถ้า KPI มีหลายเครื่องมือ ต้องผ่านทุก “ตัวหลัก” ที่กรอก (ถ้าไม่มีตัวหลักจึงใช้ตัวเสริม) · ผลกลุ่มรายงานเป็นร้อยละที่ผ่าน</p>
-    <div class="hint warn small">จากไฟล์ DE: KPI 1.1.4 ยังไม่มีเครื่องมือ (ระบบใส่ “รายงาน 0 ร มส. จากงานทะเบียน/วัดผล” ไว้ให้) · กิจกรรมโฮมรูม สมุดแผน คาบแนะแนว และการสอนเชิงวิพากษ์ใน 8 กลุ่มสาระยังไม่มีผู้รับผิดชอบ กรอกชื่อในช่อง “ผู้ใช้เครื่องมือ”</div>
-    <datalist id="tch-dl">${tl.map(t => `<option value="${esc(t.name)}">`).join('')}</datalist></div>
+    <div class="hint warn small">จากไฟล์ DE: KPI 1.1.4 ยังไม่มีเครื่องมือ (ระบบใส่ “รายงาน 0 ร มส. จากงานทะเบียน/วัดผล” ไว้ให้) · กิจกรรมโฮมรูม สมุดแผน คาบแนะแนว และการสอนเชิงวิพากษ์ใน 8 กลุ่มสาระยังไม่มีผู้รับผิดชอบ เลือกชื่อในช่อง “ผู้รับผิดชอบ KPI”</div></div>
    ${ISSUES.map(I => `<div class="card issue" style="--ic:${I.color}"><h3>${esc(I.name)}</h3>${I.kpis.map(q => `<div class="ktk"><b>KPI ${q.code}</b> ${esc(q.t)}${kt[q.code].map((t, i) => row(q.code, t, i)).join('')}<button class="sm" onclick="S.kt['${q.code}'].push({name:'',type:'score',max:20,pass:70,main:true,owner:'',when:''});render()">+ เพิ่มเครื่องมือ</button></div>`).join('')}</div>`).join('')}
    <div class="card row stickbar"><button class="pri" onclick="saveTools()">บันทึกเครื่องมือ KPI</button><button class="ghost" onclick="S.kt=null;render()">ยกเลิกการแก้ไข</button><button class="ghost" onclick="resetTools()">คืนค่าตามไฟล์ DE</button></div>`;
 }

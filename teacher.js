@@ -66,7 +66,7 @@ function teacherHTML() {
   return head + (T.preview ? previewBar() : '') + `<main>${modeBar()}${mon ? subjEntry() : ''}
   <div class="card"><h3>${esc(title)}</h3>
    <div class="small mute">${esc(L.label || '')}${L.from || L.to ? ' · เลขที่ ' + (L.from || 1) + '–' + (L.to || 'สุดท้าย') : ''} · นักเรียน ${roster.length} คน</div>
-   <div class="row" style="margin-top:8px"><div class="grow"><label>ชื่อผู้ประเมิน (ครู)</label><input id="tname" list="tnames" value="${esc(T.name)}" placeholder="พิมพ์หรือเลือกชื่อครู" oninput="T.name=this.value;LS.set('rz_tname',this.value)"><datalist id="tnames">${String(L.teacher || '').split(',').map(x => x.trim()).filter(Boolean).map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
+   <div class="row" style="margin-top:8px"><div class="grow"><label>ชื่อผู้ประเมิน (ครู)</label>${namePick(T.name, "T.name=v;LS.set('rz_tname',v)", 'tname', String(L.teacher || '').split(',').map(x => x.trim()).filter(Boolean))}</div>
    ${mon ? `<div><label>เดือนที่บันทึก</label><select onchange="if(Object.keys(T.dirty).length){this.value=T.month;toast('กรุณาบันทึกที่กรอกก่อนเปลี่ยนเดือน');return}T.month=this.value;T.open=null;render()">${MONTHS.map(m => `<option value="${m}" ${T.month === m ? 'selected' : ''}>${monthLabel(m)}</option>`).join('')}</select></div>` : ''}</div>
    <div style="margin-top:10px"><div class="pbar"><i style="width:${pct(done, roster.length)}%"></i></div><div class="small mute">บันทึกแล้ว ${done}/${roster.length} คน</div></div>
    ${mon || T.mode === 'paper' ? '' : `<div class="hint">ให้คะแนนตามพฤติกรรมที่เห็นในช่วง 4-6 สัปดาห์ที่ผ่านมา<br><b>0</b> แทบไม่เคย · <b>1</b> นาน ๆ ครั้ง (ต้องเตือนเกือบทุกครั้ง) · <b>2</b> บ่อยครั้ง (เตือนบ้าง) · <b>3</b> เป็นประจำ (ทำเองสม่ำเสมอ)</div>`}
@@ -143,7 +143,7 @@ async function tStore(sid) {   // ใช้ทั้งโหมดบนเว�
   return true;
 }
 async function tSave(sid) {
-  if (!T.name.trim()) { toast('กรุณาพิมพ์ชื่อผู้ประเมินก่อน'); $('#tname') && $('#tname').focus(); return; }
+  if (!T.name.trim()) { toast('กรุณาพิมพ์ชื่อผู้ประเมินก่อน'); npFocus('tname'); return; }
   const L = T.link, s = L.roster.find(x => x.sid === sid);
   if (!await tStore(sid)) return;
   toast('บันทึกแล้ว ✓');

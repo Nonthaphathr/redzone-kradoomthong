@@ -64,6 +64,20 @@ const DEF_TOOLS = {   // ตรงกับไฟล์ "เครื่อง�
   '1.3.1': [{ name: 'เครื่องมือที่ 7 แบบบันทึกและสรุปผลการเข้าร่วมกิจกรรมสาธารณประโยชน์ (จิตอาสา)', type: 'hours', pass: 10, main: true, owner: 'นายอาจหาญ วิริยโกศล', when: 'สะสมทั้งภาคเรียน' }],
   '1.3.2': [{ name: 'เครื่องมือที่ 8 แบบบันทึกและสรุปผลการเข้าร่วมกิจกรรมดูแลเขตพื้นที่และกิจกรรม 5ส', type: 'ratio', pass: 80, main: true, owner: 'นายอาจหาญ วิริยโกศล', when: 'ทุกเดือน' }]
 };
+/* ---------- ช่องชื่อครู: เลือกจากรายชื่อ หรือ "อื่น ๆ" แล้วพิมพ์เอง ----------
+   ค่าจริงอยู่ในช่อง input (id ที่ส่งมา) · set = คำสั่งที่รับชื่อในตัวแปร v */
+const nameKey = s => String(s || '').trim().replace(/^(ครู|นางสาว|นาง|นาย)\s*/, '');
+function namePick(val, set = '', id = '', first = []) {
+  const all = (S.cfg.teachers || []).map(t => t.name), list = [...first.filter(n => all.includes(n)), ...all.filter(n => !first.includes(n))];
+  const hit = val ? list.find(n => nameKey(n) === nameKey(val)) : '', other = !!val && !hit;
+  return `<span class="npick"><select onchange="{const v=npSel(this);${set}}"><option value="">— เลือกครู —</option>${list.map(n => `<option value="${esc(n)}" ${n === hit ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__other" ${other ? 'selected' : ''}>อื่น ๆ (พิมพ์ชื่อเอง)</option></select><input class="npin" ${id ? `id="${id}"` : ''} value="${esc(hit || val || '')}" placeholder="พิมพ์ชื่อ-สกุล" style="${other ? '' : 'display:none'}" oninput="{const v=this.value;${set}}"></span>`;
+}
+function npSel(sel) {
+  const inp = sel.nextElementSibling, other = sel.value === '__other';
+  inp.value = other ? '' : sel.value; inp.style.display = other ? '' : 'none'; if (other) inp.focus();
+  return inp.value;
+}
+function npFocus(id) { const i = $('#' + id); if (i) (i.style.display === 'none' ? i.previousElementSibling : i).focus(); }
 const nOK = x => x !== '' && x != null && !isNaN(+x);
 const defPass = t => t.type === 'hours' ? 10 : t.type === 'ratio' ? 80 : 70;
 function lvLabels(t) { const raw = String(t.labels || '').split(',').map(x => x.trim()).filter(Boolean), n = raw.length;
@@ -108,7 +122,7 @@ const DEF = {
   cut: { red: 3, yellow: 6 },      // ผลรวม 0-9 ต่อประเด็น: แดง ≤ red, เหลือง ≤ yellow, นอกนั้นเขียว
   need: 50,                        // นักเรียนต้องผ่าน KPI ของประเด็นตนเองอย่างน้อยกี่ % (50 = อย่างน้อยครึ่งหนึ่ง)
   cap: 10,                         // จำนวนกลุ่มแดงสูงสุดต่อประเด็น (ใช้ตอนเลือกอัตโนมัติ)
-  owners: { a: 'ครูเดชา วงศ์เจริญ · ครูยุพา ทองคำ', b: 'ครูนนทพัทธ์ หิรัญเรือง', c: 'ครูอาจหาญ วิริยโกศล' },
+  owners: { a: 'นายเดชา วงศ์เจริญ · นางสาวยุพา ทองคำ', b: 'นายนนทพัทธ์ หิรัญเรือง', c: 'นายอาจหาญ วิริยโกศล' },
   // รายชื่อครูเริ่มต้น (ชื่อ ชื่อเรียก ตำแหน่ง เท่านั้น) แก้ได้ที่ ตั้งค่า > ครู
   teachers: [
     { name: 'นางสุนิสา ใจใหญ่', nick: 'ผอ.หน่อย', pos: 'ผู้อำนวยการโรงเรียน' },
